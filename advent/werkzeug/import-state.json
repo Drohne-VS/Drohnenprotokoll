@@ -1,0 +1,155 @@
+{
+ "items": {
+  "audio/01.mp3": "603dc230009b83d4",
+  "foto.jpg": "e52fd1ede78a3106",
+  "bilder/1/k1a.jpg": "18a887112d9083b1",
+  "audio/02.mp3": "f3f156d66657ae3b",
+  "bilder/2/k2a.jpg": "e96f582ccba87d1d",
+  "bilder/2/k2b.jpg": "c3d7d1448f5ec6d2",
+  "audio/03.mp3": "78c318402309a667",
+  "bilder/3/k3a.jpg": "8548919955bfcbe6",
+  "bilder/3/k3b.jpg": "9f589957b90a3ff8",
+  "bilder/3/k3c.jpg": "9676547686f0e70e",
+  "audio/04.mp3": "fc92098729c9aeee",
+  "bilder/4/k4a.jpg": "9c620fcfff3346bd",
+  "bilder/4/k4b.jpg": "34cca338a8796399",
+  "bilder/4/k4c.jpg": "9c620fcfff3346bd",
+  "audio/05.mp3": "e50a3db81583484a",
+  "bilder/5/k5a.jpg": "0507bd5fc702b3b1",
+  "bilder/5/k5b.jpg": "1caf5ba23569a4c3",
+  "audio/06.mp3": "668c28fcb9df0606",
+  "bilder/6/k6a.jpg": "6025efd894ecd8e5",
+  "bilder/6/k6b.jpg": "82a0b7a8d7ed1cf4"
+ },
+ "config": [
+  {
+   "foto": true,
+   "kapitel": {
+    "1": {
+     "titel": "Rufus Luft f\u00e4llt aus den Wolken",
+     "bilder": [
+      {
+       "id": "k1a",
+       "ab": 9
+      }
+     ]
+    }
+   },
+   "id": "k1-v1"
+  },
+  {
+   "kapitel": {
+    "2": {
+     "titel": "Rufus landet in Tomten",
+     "bilder": [
+      {
+       "id": "k2a",
+       "ab": 18
+      },
+      {
+       "id": "k2b",
+       "ab": 263
+      }
+     ]
+    }
+   },
+   "id": "k2-v1"
+  },
+  {
+   "kapitel": {
+    "2": {
+     "titel": "Rufus landet in Tomten"
+    }
+   },
+   "id": "k2-v2"
+  },
+  {
+   "kapitel": {
+    "3": {
+     "titel": "Rufus taut auf und wird eingesackt",
+     "bilder": [
+      {
+       "id": "k3a",
+       "ab": 83
+      },
+      {
+       "id": "k3b",
+       "ab": 216
+      },
+      {
+       "id": "k3c",
+       "ab": 340
+      }
+     ]
+    }
+   },
+   "id": "k3-v1"
+  },
+  {
+   "kapitel": {
+    "4": {
+     "titel": "Kleider machen Leute",
+     "bilder": [
+      {
+       "id": "k4a",
+       "ab": 60
+      },
+      {
+       "id": "k4b",
+       "ab": 123
+      },
+      {
+       "id": "k4c",
+       "ab": 137
+      }
+     ]
+    }
+   },
+   "id": "k4-v1"
+  },
+  {
+   "kapitel": {
+    "5": {
+     "titel": "In der Wollsockengasse",
+     "bilder": [
+      {
+       "id": "k5a",
+       "ab": 18
+      },
+      {
+       "id": "k5b",
+       "ab": 92
+      }
+     ]
+    }
+   },
+   "id": "k5-v1"
+  },
+  {
+   "kapitel": {
+    "5": {
+     "titel": "In der Windsockengasse"
+    }
+   },
+   "id": "k5-v2"
+  },
+  {
+   "kapitel": {
+    "6": {
+     "titel": "Auf dem Schusterberg",
+     "bilder": [
+      {
+       "id": "k6a",
+       "ab": 36
+      },
+      {
+       "id": "k6b",
+       "ab": 57
+      }
+     ]
+    }
+   },
+   "id": "k6-v1"
+  }
+ ]
+}
