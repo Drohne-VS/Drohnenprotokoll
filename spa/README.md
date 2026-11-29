@@ -41,3 +41,7 @@ eigener Render-Dienst `spa-pflege`, eigene Datenbank und Zugänge.
 - Aktuelle App-Adresse (Testbetrieb): https://spa-pflege.onrender.com – die Zugangsverwaltung zeigt immer
   `location.origin`, nach dem Umzug also automatisch die neue Adresse. Familie muss die App nach dem Umzug
   neu zum Home-Bildschirm hinzufügen.
+- 29.11.: Wochendosis getrennt in Aufgaben `us` und `basic` (3-Std.-Abstand: zweite erscheint als „frühestens ab HH:MM“);
+  Mengen beim Abhaken änderbar (`openDose`), Protokoll-Mengen nachträglich korrigierbar (✎, alle; ✕ nur Admin);
+  Einzelwert-Messung (`openSingle`); Startseite zeigt jeweils den neuesten Wert je Parameter mit Datum;
+  Hilfe: „Wann nicht baden“, je Problem „Zusätzlich messen“, Tabletten-Übersicht.

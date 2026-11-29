@@ -122,7 +122,8 @@ function defaultDoses(type, vol){
 
 const TASKS = [
   {k:'ph',     name:'Wasser messen (pH + UltraShock)',     days:7,   start:1,  note:'Im Regelbetrieb 1× pro Woche, nach Neubefüllung täglich. Einmal pro Woche auch die Alkalinität. Am besten mit „Wasser messen – Schritt für Schritt“.'},
-  {k:'weekly', name:'Wochendosis Basic + UltraShock',     days:7,   note:'Zwischen UltraShock und Basic mindestens 3 Stunden Abstand.'},
+  {k:'us',     name:'UltraShock (Wochendosis)',            days:7,   note:'Mindestens 3 Stunden Abstand zu Basic.'},
+  {k:'basic',  name:'Basic (Wochendosis)',                 days:7,   note:'Mindestens 3 Stunden Abstand zu UltraShock.'},
   {k:'filter', name:'Filter tauschen & reinigen',         days:14,  start:7,  note:'Sauberen Filter einsetzen, den alten mit Filterbrause und Filterreiniger säubern. Alle 1–2 Wochen, nach Neubefüllung 1–2× pro Woche.'},
   {k:'soft',   name:'SoftWater (monatlich)',              days:30,  note:'50 ml je 1.000 l, beim Nachfüllen anteilig.'},
   {k:'cover',  name:'Abdeckung reinigen / prüfen',        days:30,  note:'Unterseite auf muffigen Geruch prüfen.'},
@@ -145,7 +146,8 @@ function getTasks(p){
       return hi ? {...t, name:'pH täglich messen (über Ziel)', days:1, fixed:true, start:null, note:`Der pH liegt über ${fmt(b.phMax,1)}. Jeden Tag messen und ggf. ${b.minusG} g pH-Minus geben, bis er im Ziel ${fmt(b.phMin,1)}–${fmt(b.phMax,1)} ist. Danach wieder wöchentlich.`}
                 : {...t, name:'Wöchentliche Kontrollmessung', days:b.ctrlDays, fixed:true, start:null, note:`Alle ${b.ctrlDays} Tage pH, UltraShock und Alkalinität mit dem PoolLab messen. Mit „Wasser messen – Schritt für Schritt“.`}; }
     if (t.k==='germ') return {...t, days:p.cfg.germDays, fixed:true};
-    if (t.k==='weekly') return {...t, name:`Wochendosis ${b.usWeek} ml UltraShock + ${b.basicWeek} ml Basic`, note:'Zwischen UltraShock und Basic mindestens 3 Stunden Abstand.'};
+    if (t.k==='us') return {...t, name:`UltraShock ${b.usWeek} ml (Woche)`};
+    if (t.k==='basic') return {...t, name:`Basic ${b.basicWeek} ml (Woche)`};
     if (t.k==='filter') return {...t, name:'Filter tauschen & ausspülen', days:b.rinseDays, fixed:true, start:null, note:`Sauberen Filter einsetzen, den ausgebauten nur ausspülen. Grundreinigung mit FilterClean erst nach ${p.cfg.filterDeepDays} Einsatztagen – die App zählt das je Filter mit.`};
     return t;
   });
@@ -331,6 +333,8 @@ function migrate(s){
     if (!q.filters) q.filters=d.filters;
     if (!q.germs) q.germs=[];
     if (!q.trackStart) q.trackStart=new Date().toISOString();
+    if (q.tasks.weekly){ q.tasks.us=q.tasks.us||q.tasks.weekly; q.tasks.basic=q.tasks.basic||q.tasks.weekly; delete q.tasks.weekly; }
+    ['us','basic'].forEach(k=>{ if(q.cfg.intervals[k]==null) q.cfg.intervals[k]=7; });
     q.cfg.bs = {...d.cfg.bs, ...(p.cfg?.bs||{})};
     if (!q.cfg.bs.v2){ q.cfg.bs.ctrlDays=7; q.cfg.bs.v2=1; } // wöchentliche Kontrolle (Wunsch 23.11.)
     q.filters.forEach(f=>{ if(f.useMs==null) f.useMs=0; if(f.rinses==null) f.rinses=0; if(f.status==='in' && !f.inAt) f.inAt=f.since||new Date().toISOString(); });
@@ -509,6 +513,8 @@ function homeTodo(p){
   // alles Anstehende als einheitliche Liste: {when(Tage), s, title, sub, btn}
   const L=[];
   getTasks(p).forEach(t=>{ const st=taskState(p,t);
+    const g = gapUntil(p,t.k);
+    if (g && st.due<=0){ L.push({when:0, s:'ok', title:t.name, sub:`Abstand zum ${t.k==='us'?'Basic':'UltraShock'}: frühestens ab <b>${new Date(g).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr</b>`, label:'später heute', btn:''}); return; }
     L.push({when:st.due, s:st.s, title:t.name, sub:dueHint(p,t.k).replace(/^<br>/,''), label:st.label,
       btn: t.k==='ph'?`<button class="btn sm" data-view="wizard">Messen</button>` : t.k==='germ'?`<button class="btn sm sec" data-view="measure">Eintragen</button>` : `<button class="btn sm sec" data-done="${t.k}">Erledigt</button>`}); });
   (p.filters||[]).forEach(f=>{
@@ -521,9 +527,24 @@ function homeTodo(p){
   });
   return L.sort((a,b)=>a.when-b.when);
 }
+function gapUntil(p,k){ // 3 Std. Abstand zwischen UltraShock und Basic
+  if (k!=='us' && k!=='basic') return null;
+  const other = p.doses.filter(d=> k==='us' ? /^Basic/.test(d.what) : /^UltraShock/.test(d.what)).map(d=>new Date(d.at).getTime());
+  const last = Math.max(0,...other), until = last + 3*3600e3;
+  return until>Date.now() ? until : null;
+}
 function todoRow(x){ return `<div class="task"><span class="dot ${x.s}"></span><div class="grow"><b>${x.title}</b> <span class="small" style="color:var(--${x.s==='crit'?'crit':x.s==='warn'?'warn':'mute'});font-weight:600">${x.label}</span>${x.sub?`<div class="small">${x.sub}</div>`:''}</div>${x.btn||''}</div>`; }
+function latestMerged(p){
+  if (!p.log.length) return null;
+  const m={_at:{}}, keys=['ph','clo2','ta','th','urea','temp'];
+  for (let i=p.log.length-1;i>=0;i--){ const x=p.log[i];
+    keys.forEach(k=>{ if (m[k]==null && x[k]!=null){ m[k]=x[k]; m._at[k]=x.at; } });
+    if (m.look==null && x.look!=null){ ['look','smell','foam','bio'].forEach(k=>{ m[k]=x[k]; m._at[k]=x.at; }); }
+  }
+  m.at=p.log[p.log.length-1].at; return m;
+}
 function vHome(){
-  const p=P(), last=p.log[p.log.length-1];
+  const p=P(), last=latestMerged(p);
   const ev = last ? evaluate(last,p) : null;
   const daysOld = last ? Math.floor((Date.now()-new Date(last.at))/DAY) : null;
   const sLabel = {ok:'Wasser in Ordnung', warn:'Handlungsbedarf', crit:'Sofort handeln', none:'Noch keine Messung'};
@@ -537,12 +558,12 @@ function vHome(){
     ${soon.length?`<h3>Nächste 7 Tage</h3>${soon.map(todoRow).join('')}`:''}
     ${later?`<p class="small" style="margin-bottom:0">${later} weitere Aufgabe${later>1?'n':''} später – siehe <a href="#" data-view="tasks">Aufgaben</a>.</p>`:''}
   </div>
-  <button class="btn full" data-view="wizard" style="margin:0 0 12px;padding:14px;font-size:16px">🧪 Wasser messen – Schritt für Schritt</button>
+  <div class="row" style="grid-template-columns:2fr 1fr;margin-bottom:12px"><button class="btn" data-view="wizard" style="padding:14px;font-size:15px">🧪 Alles messen (Anleitung)</button><button class="btn sec" data-single="clo2" style="padding:14px">➕ Einzelwert</button></div>
   <div class="card status ${ev?ev.status:'none'}">
     <span class="dot"></span>
     <div><b>${ev?sLabel[ev.status]:sLabel.none}</b><div class="small">${last?`Letzte Messung ${dtstr(last.at)}${daysOld>7?` – älter als eine Woche, bitte neu messen`:''}`:'Miss mit dem PoolLab 2.0 und trage die Werte unter „Messen“ ein.'}</div></div>
   </div>
-  ${ev?`<div class="card"><h2>Messwerte</h2><div class="tiles">${ev.params.map(x=>`<div class="tile ${x.s}"><div class="l">${x.l}</div><div class="v">${x.v}</div><div class="t">${esc(x.t)}</div></div>`).join('')}</div>
+  ${ev?`<div class="card"><h2>Aktuelle Werte</h2><div class="tiles">${ev.params.map(x=>{const at=last._at[x.k]; return `<div class="tile ${x.s}"><div class="l">${x.l}</div><div class="v">${x.v}</div><div class="t">${esc(x.t)}</div>${at?`<div class="small" style="margin-top:2px">${dtstr(at)}</div>`:''}</div>`;}).join('')}</div>
   <h3>Empfehlung zur letzten Messung</h3>${recsHtml(ev.recs)}</div>${normCard(last,p)}`:''}
   ${hygieneCard(p)}
   <div class="row" style="margin-bottom:12px">
@@ -567,20 +588,32 @@ function dropBanner(p){
       : `<button class="btn full" data-phquick="1">pH jetzt messen</button>`}
     ${measuredToday && !dosedToday ? `<button class="btn full ghost" data-phquick="1">pH nochmal messen</button>`:''}</div>`;
 }
-function openPhQuick(){
-  document.getElementById('modal').innerHTML=`<div class="modal" data-close="1"><div class="card"><h2>pH schnell messen</h2>
-   <ol class="small" style="padding-left:18px;margin:0 0 8px">
-    <li>PoolLab einschalten, Kammer 1 mit 10 ml Wasser füllen, Deckel zu, <b>ZERO</b>.</li>
-    <li>Unten im Display muss bei T1 <b>PH</b> stehen.</li>
-    <li>${kdot(1)} 1 Tablette <b>Phenol Red</b> in Kammer 1, mit dem <b>weißen</b> Stab zerdrücken und rühren, Deckel zu.</li>
-    <li><b>T1</b> kurz drücken, dann <b>OK/TEST</b>. Warten, bis der Wert erscheint.</li>
+const SINGLE = {
+  ph:  {name:'pH-Wert', tab:'Phenol Red', disp:'19-PH', ch:1, stab:'weißen', unit:'', dec:2, min:5, max:9.5},
+  clo2:{name:'UltraShock (Chlordioxid)', tab:'DPD No. 1', disp:'10-CLO2', ch:2, stab:'blauen', unit:'mg/l', dec:2, min:0, max:12},
+  ta:  {name:'Alkalinität', tab:'Alkalinity-M', disp:'2-TA', ch:3, stab:'roten', unit:'mg/l', dec:0, min:0, max:300},
+  urea:{name:'Harnstoff', tab:'Harnstoff-Reagenz (Zusatz, nicht im Set)', disp:'Harnstoff (Urea)', ch:1, stab:'weißen', unit:'mg/l', dec:2, min:0, max:5, extra:true},
+  th:  {name:'Gesamthärte', tab:'Härte-Reagenz (Zusatz, nicht im Set)', disp:'Gesamthärte', ch:1, stab:'weißen', unit:'mg/l CaCO₃', dec:0, min:0, max:800, extra:true},
+};
+function openPhQuick(){ openSingle('ph'); }
+function openSingle(k){
+  const q=SINGLE[k], tn=`T${q.ch}`;
+  document.getElementById('modal').innerHTML=`<div class="modal" data-close="1"><div class="card"><h2>Einzelnen Wert messen</h2>
+   <label>Was willst du messen?</label><select id="sg_k">${Object.entries(SINGLE).map(([key,v])=>`<option value="${key}" ${key===k?'selected':''}>${v.name}</option>`).join('')}</select>
+   <ol class="small" style="padding-left:18px;margin:10px 0 8px">
+    <li>PoolLab einschalten, <b>Kammer ${q.ch}</b> mit 10 ml Wasser füllen, Deckel zu, <b>ZERO</b>.</li>
+    <li>Unten im Display muss bei <b>${tn}</b> „${q.disp}“ stehen. ${q.extra?`Sonst ${tn} 2 Sek. halten und „${q.disp}“ wählen → OK/TEST.`:'Steht dort etwas anderes: '+tn+' 2 Sek. halten, „'+q.disp+'“ wählen → OK/TEST.'}</li>
+    <li>${q.extra?'':kdot(q.ch)+' '}1 Tablette <b>${q.tab}</b> in Kammer ${q.ch}, mit dem <b>${q.stab}</b> Stab zerdrücken und rühren, Deckel zu.</li>
+    <li><b>${tn}</b> kurz drücken, dann <b>OK/TEST</b>. Warten, bis der Wert erscheint.</li>
     <li>Danach Küvette ausspülen.</li></ol>
-   <label>pH-Wert (Display: PH)</label><input id="pq_val" inputmode="decimal" placeholder="z. B. 7,1">
-   <button class="btn full" data-phsave="1">Speichern</button><button class="btn full ghost" data-close="1">Abbrechen</button></div></div>`;
+   <label>${q.name}${q.unit?' ('+q.unit+')':''} – Display: ${q.disp}</label><input id="sg_val" inputmode="decimal">
+   <button class="btn full" data-singlesave="${k}">Speichern</button><button class="btn full ghost" data-close="1">Abbrechen</button></div></div>`;
+  document.getElementById('sg_k').onchange=e=>openSingle(e.target.value);
 }
 function dueHint(p,k){
   const c=effCfg(p);
-  if (k==='weekly') return `<br><b>${c.basicWeek??'?'} ml Basic</b> und <b>${c.usWeek} ml UltraShock</b> – mit mind. 3 Std. Abstand`;
+  if (k==='us') return `<br><b>${c.usWeek} ml UltraShock</b>`;
+  if (k==='basic') return `<br><b>${c.basicWeek??'?'} ml Basic</b>`;
   if (k==='soft') return `<br><b>${round5(50*c.vol/1000)} ml SoftWater</b>`;
   if (k==='change') return '<br>Grundreinigung mit SystemFlush, ablassen, neu befüllen, dann „Neubefüllung eintragen“';
   return '';
@@ -628,7 +661,7 @@ function recsHtml(recs){
 
 function vMeasure(){
   const now = new Date(); now.setMinutes(now.getMinutes()-now.getTimezoneOffset());
-  return `${banners()}<button class="btn full" data-view="wizard" style="margin:0 0 12px">🧪 Lieber Schritt für Schritt mit Anleitung</button>
+  return `${banners()}<div class="row" style="margin-bottom:12px"><button class="btn" data-view="wizard">🧪 Alles messen mit Anleitung</button><button class="btn sec" data-single="ph">➕ Einzelnen Wert messen</button></div>
   <div class="card"><h2>Schnell eintragen – ${esc(P().name)}</h2>
   <p class="small" style="margin-top:0">Werte vom PoolLab 2.0 übernehmen. Leere Felder werden nicht bewertet.</p>
   <form id="mform">
@@ -704,6 +737,15 @@ function openFilterEdit(n){
    <div class="hint">Wird ein anderer Filter auf „eingebaut“ gesetzt, kommt der bisher eingebaute auf „muss gereinigt werden“.</div>
    <button class="btn full" data-fsave="${f.n}">Speichern</button><button class="btn full ghost" data-close="1">Abbrechen</button></div></div>`;
 }
+function openDose(o){
+  window._dose=o;
+  document.getElementById('modal').innerHTML=`<div class="modal" data-close="1"><div class="card" style="text-align:center"><h2>${o.title}</h2>
+    <div style="font-size:15px">Vorgabe:</div><div style="font-size:40px;font-weight:700;color:var(--brand);line-height:1.2">${o.amount} ${o.unit}</div><div style="font-size:18px;font-weight:600">${o.product}</div>
+    ${o.note?`<p class="small">${o.note}</p>`:'<p class="small">Bei laufenden Pumpen zugeben.</p>'}
+    <label style="text-align:left">Tatsächlich eingefüllt (${o.unit})</label><input id="dz_amt" inputmode="decimal" value="${o.amount}" style="font-size:20px;text-align:center">
+    <div class="hint" style="text-align:left">Mehr oder weniger eingefüllt? Einfach die echte Menge eintragen.</div>
+    <button class="btn full" data-doseok="1" style="padding:14px">✓ Eingefüllt</button><button class="btn full ghost" data-close="1">Abbrechen – nichts eingetragen</button></div></div>`;
+}
 function closeModal(){ document.getElementById('modal').innerHTML=''; }
 
 function vTasks(){
@@ -723,7 +765,7 @@ function vTasks(){
 function vHistory(){
   const p=P(), L=[...p.log].reverse();
   const germsHtml = p.germs.length?`<div class="card"><h2>Keimtests</h2><table>${[...p.germs].reverse().map(g=>`<tr><td>${dstr(g.at)}</td><td class="c-${GERM[g.level][1]}">${GERM[g.level][0]}</td><td class="small">${esc(g.by||'')}</td></tr>`).join('')}</table></div>`:'';
-  const proto = p.doses.length?`<div class="card"><h2>Protokoll</h2><table>${[...p.doses].reverse().slice(0,60).map(d=>`<tr><td>${dtstr(d.at)}</td><td>${esc(d.what)}</td><td>${esc(d.amount)}</td><td class="small">${esc(d.by||'')}</td>${isAdmin()?`<td><button class="btn sm ghost" data-ddel="${esc(d.at+'|'+d.what)}">✕</button></td>`:''}</tr>`).join('')}</table></div>`:'';
+  const proto = p.doses.length?`<div class="card"><h2>Protokoll</h2><table>${[...p.doses].reverse().slice(0,80).map(d=>`<tr><td>${dtstr(d.at)}</td><td>${esc(d.what)}</td><td>${esc(d.amount)}</td><td class="small">${esc(d.by||'')}</td><td style="white-space:nowrap">${d.amount?`<button class="btn sm ghost" data-dedit="${esc(d.at+'|'+d.what)}">✎</button>`:''}${isAdmin()?`<button class="btn sm ghost" data-ddel="${esc(d.at+'|'+d.what)}">✕</button>`:''}</td></tr>`).join('')}</table></div>`:'';
   if (!L.length) return `<div class="card"><p class="small">Noch keine Messungen.</p></div>${germsHtml}${proto}`;
   const cell=(v,s,d)=>`<td class="c-${s||''}">${v==null?'–':fmt(v,d)}</td>`;
   return `<div class="card chart"><h2>pH-Verlauf</h2>${chart(p.log,'ph',[p.cfg.phMin,p.cfg.phMax],6.4,8.4)}</div>
@@ -731,7 +773,8 @@ function vHistory(){
   <div class="card"><h2>Alle Messungen</h2><div style="overflow-x:auto"><table><tr><th>Datum</th><th>pH</th><th>ClO₂</th><th>TA</th><th>°dH</th><th>Wer</th><th></th></tr>
   ${L.map(m=>{const e=evaluate(m,p);const s=k=>e.params.find(x=>x.k===k)?.s;return `<tr>${'<td>'+dtstr(m.at)+'</td>'}${cell(m.ph,s('ph'),2)}${cell(m.clo2,s('clo2'),2)}${cell(m.ta,s('ta'),0)}${cell(m.th!=null?dHfromMg(m.th):null,s('th'),1)}<td class="small">${esc(m.by||'')}</td><td>${isAdmin()?`<button class="btn sm ghost" data-del="${m.id}">✕</button>`:''}</td></tr>`}).join('')}
   </table></div></div>
-  ${p.doses.length?`<div class="card"><h2>Protokoll</h2><table>${[...p.doses].reverse().slice(0,60).map(d=>`<tr><td>${dtstr(d.at)}</td><td>${esc(d.what)}</td><td>${esc(d.amount)}</td><td class="small">${esc(d.by||'')}</td>${isAdmin()?`<td><button class="btn sm ghost" data-ddel="${esc(d.at+'|'+d.what)}">✕</button></td>`:''}</tr>`).join('')}</table></div>`:''}`;
+  ${germsHtml}
+  ${p.doses.length?`<div class="card"><h2>Protokoll</h2><table>${[...p.doses].reverse().slice(0,80).map(d=>`<tr><td>${dtstr(d.at)}</td><td>${esc(d.what)}</td><td>${esc(d.amount)}</td><td class="small">${esc(d.by||'')}</td><td style="white-space:nowrap">${d.amount?`<button class="btn sm ghost" data-dedit="${esc(d.at+'|'+d.what)}">✎</button>`:''}${isAdmin()?`<button class="btn sm ghost" data-ddel="${esc(d.at+'|'+d.what)}">✕</button>`:''}</td></tr>`).join('')}</table></div>`:''}`;
 }
 
 function chart(log, key, band, yMin, yMax){
@@ -814,58 +857,76 @@ function vSettings(){
 
 
 const HELP = [
-  {k:'trueb', t:'Wasser ist trüb', steps:[
-    'Messen: pH und UltraShock (Chlordioxid).',
-    'Filter tauschen bzw. reinigen – ein verstopfter Filter ist die häufigste Ursache.',
-    'Schockbehandlung: UltraShock 50 ml je 1.000 l bei laufenden Pumpen, mind. 8 Std. einwirken lassen.',
-    'Ist der pH über 8, zuerst pH senken – Kalk kann ausfallen und trübt das Wasser.',
-    'Am nächsten Tag messen: Ziel UltraShock mind. 0,3 mg/l. Bei Bedarf wiederholen, bis das Wasser klar bleibt.']},
-  {k:'geruch', t:'Wasser riecht', steps:[
-    'UltraShock-Dosierung erhöhen (Schockbehandlung 50 ml je 1.000 l).',
-    'Filter tauschen/reinigen.',
-    'Unterseite der Abdeckung prüfen und reinigen, wenn sie muffig riecht.',
-    'Am nächsten Tag messen und wiederholen, bis das Wasser geruchsneutral ist.']},
   {k:'schaum', t:'Schaum auf dem Wasser', steps:[
-    'Vor dem Baden duschen – Duschgel, Haarspray, Kosmetik und Waschmittelreste in Badesachen sind die häufigste Ursache.',
-    'Filter reinigen.',
-    'Messen und Wasserwerte in Ordnung bringen.',
-    'Bleibt der Schaum trotz Pflege, ist ein Wasserwechsel fällig.']},
+    'Ruhe bewahren – Schaum ist meist harmlos und kommt fast immer von Duschgel, Shampoo, Haarspray, Hautcreme oder Waschmittelresten in Badesachen.',
+    'Gegen den Schaum selbst: etwas AntiFoam nach Etikett zugeben (wirkt sofort, beseitigt aber nicht die Ursache).',
+    'Nicht einfach mehr UltraShock „auf Verdacht“ – erst messen.',
+    'Filter tauschen und den ausgebauten gründlich ausspülen.',
+    'Vor dem Baden duschen, Badesachen nur mit klarem Wasser ausspülen.',
+    'Kommt der Schaum immer wieder trotz allem: Das Wasser ist „verbraucht“ → Wasserwechsel mit SystemFlush.'],
+    measure:[['pH','Phenol Red','sehr hoher oder sehr niedriger pH begünstigt Schaum'],['UltraShock','DPD No. 1','zeigt, ob noch Desinfektion da ist'],['Alkalinität','Alkalinity-M','sehr niedrige Alkalinität macht das Wasser „weich“ und schaumanfälliger']],
+    also:'Wasseralter und Zahl der Badenden im Hygiene-Check ansehen – altes, stark genutztes Wasser schäumt eher.'},
+  {k:'trueb', t:'Wasser ist trüb', steps:[
+    'Filter tauschen bzw. ausspülen – ein verstopfter Filter ist die häufigste Ursache.',
+    'Messen (siehe unten).',
+    'Ist der pH über 8: zuerst pH senken – Kalk kann ausfallen und trübt das Wasser.',
+    'Ist kaum UltraShock nachweisbar: mit Bundschuh eine Schockbehandlung absprechen (SpaBalancer: 50 ml je 1.000 l, 8 Std. einwirken).',
+    'Am nächsten Tag erneut messen und Wasser ansehen.'],
+    measure:[['pH','Phenol Red','über 8 → Kalktrübung'],['UltraShock','DPD No. 1','unter 0,1 mg/l → kaum Desinfektion'],['Alkalinität','Alkalinity-M','hoch → pH steigt, Kalk fällt aus']],
+    also:'Kann man den Boden nicht mehr klar sehen: nicht baden.', nobath:true},
+  {k:'geruch', t:'Wasser riecht (muffig, faulig)', steps:[
+    'Filter tauschen, ausgebauten Filter grundreinigen (FilterClean).',
+    'Unterseite der Abdeckung prüfen und reinigen.',
+    'UltraShock messen – ist kaum etwas nachweisbar: mit Bundschuh Schockbehandlung absprechen.',
+    'Am nächsten Tag erneut prüfen. Bleibt der Geruch: Wasserwechsel.'],
+    measure:[['UltraShock','DPD No. 1','Geruch + kaum Desinfektion = Bakterien vermehren sich'],['pH','Phenol Red','Kontrolle']],
+    also:'Zusätzlich einen Keimtest machen. Bis der Geruch weg ist: nicht baden.', nobath:true},
   {k:'gruen', t:'Wasser ist grünlich', steps:[
-    'Filter prüfen bzw. reinigen.',
-    'UltraShock ca. 40–50 ml je 1.000 l zugeben, Pumpen laufen lassen.',
-    'Am Folgetag messen; reicht das nicht, Vorgang wiederholen.',
-    'Hält es an: Händler (Armstark) fragen.']},
-  {k:'phhoch', t:'pH-Wert steigt ständig', steps:[
-    'Alkalinität messen (Alkalinity-M-Tablette) – ist sie zu hoch, steigt der pH immer wieder.',
-    'pH-Minus in kleinen Schritten: erst die Hälfte der berechneten Menge, nach 2 Std. nachmessen.',
-    'In den ersten Tagen nach Neubefüllung ist das normal – dann ggf. 2× täglich korrigieren.',
-    'Hartes Wasser? SoftWater regelmäßig dosieren.']},
-  {k:'haut', t:'Haut juckt / Augen brennen', steps:[
+    'Filter tauschen und grundreinigen.',
+    'UltraShock messen; bei kaum Desinfektion mit Bundschuh Schockbehandlung absprechen.',
+    'Am Folgetag prüfen; hält es an: Bundschuh/Armstark fragen.'],
+    measure:[['UltraShock','DPD No. 1','Algen wachsen bei fehlender Desinfektion'],['pH','Phenol Red','hoher pH fördert Algen']],
+    also:'Grünes Wasser = keine Badefreigabe, bis es wieder klar ist.', nobath:true},
+  {k:'haut', t:'Haut juckt / Augen brennen / Ausschlag', steps:[
     'Sofort messen: UltraShock über 5 mg/l → nicht baden, Abdeckung offen lassen, warten bis der Wert sinkt.',
-    'pH prüfen – zu niedrig oder zu hoch reizt die Haut.',
-    'Nach dem Baden abduschen.',
-    'Beschwerden bleiben: nicht weiter baden und ärztlich abklären lassen.']},
+    'pH prüfen – unter 6,2 oder über 8 reizt Haut und Augen.',
+    'Nach jedem Bad abduschen.',
+    'Roter, juckender Ausschlag mit Pickelchen 1–3 Tage nach dem Baden (oft unter der Badehose): kann eine Bakterien-Infektion aus dem Whirlpoolwasser sein → ärztlich abklären lassen, Whirlpool nicht nutzen, Filter grundreinigen, Wasser wechseln.'],
+    measure:[['UltraShock','DPD No. 1','zu viel reizt, zu wenig lässt Bakterien wachsen'],['pH','Phenol Red','zu sauer/zu basisch reizt']],
+    also:'Zusätzlich Keimtest machen.', nobath:true},
+  {k:'phhoch', t:'pH-Wert steigt ständig', steps:[
+    'Alkalinität messen – ist sie hoch, steigt der pH immer wieder.',
+    'pH-Minus nach Plan geben, am nächsten Tag messen.',
+    'Nach Neubefüllung ist ein steigender pH in den ersten Tagen normal.'],
+    measure:[['Alkalinität','Alkalinity-M','hoch → pH steigt'],['pH','Phenol Red','täglich bis im Ziel']]},
+  {k:'phtief', t:'pH-Wert zu niedrig (unter 6,5)', steps:[
+    'Kein pH-Minus mehr geben – auch nicht beim Nachfüllen.',
+    'Unter 6,2: nicht baden (Haut-/Augenreizung, Korrosion an Metallteilen).',
+    'Mit Bundschuh absprechen – ggf. Alka-Plus oder pH-Plus.'],
+    measure:[['Alkalinität','Alkalinity-M','sehr niedrig → pH fällt leicht ab'],['pH','Phenol Red','in 1–2 Tagen erneut']], nobath:true},
   {k:'alka', t:'Alkalinität zu niedrig', steps:[
-    'Alkalinität (TA) hält den pH-Wert stabil. Zu niedrig → pH springt hin und her.',
-    'Mittel: „Alka-Plus“ (Natriumhydrogencarbonat) aus dem Whirlpool-Fachhandel – pH-Minus, SoftWater, UltraShock usw. heben die Alkalinität nicht.',
-    'Menge zeigt die App nach der Messung an (Ziel ca. 100 mg/l). Erst die Hälfte geben, in einem Eimer Wasser auflösen, bei laufenden Pumpen.',
-    'Am nächsten Tag Alkalinität und pH neu messen, erst dann den pH korrigieren.']},
+    'Alkalinität (TA) hält den pH-Wert stabil. Zu niedrig → pH springt.',
+    'Mittel: „Alka-Plus“ (Natriumhydrogencarbonat) – pH-Minus, SoftWater, UltraShock usw. heben sie nicht.',
+    'Nach Bundschuh nur zur Kontrolle – mit ihm absprechen, wenn der pH stark schwankt.'],
+    measure:[['pH','Phenol Red','beobachten, ob er schwankt']]},
   {k:'keim', t:'Keimtest auffällig / Wände schmierig', steps:[
     'Filter herausnehmen und mit FilterClean grundreinigen (nicht nur ausspülen).',
     'Wände und Wasserlinie abwischen, Abdeckung unten reinigen.',
-    'UltraShock-Wert messen – ist kaum etwas nachweisbar, mit Bundschuh eine Schockbehandlung absprechen (SpaBalancer: 50 ml je 1.000 l, 8 Std. einwirken).',
-    'Nach 2–3 Tagen erneut Keimtest machen.',
-    'Bleibt es hoch oder ist das Wasser älter als 6 Monate: Grundreinigung mit SystemFlush und Wasserwechsel.']},
+    'UltraShock messen – ist kaum etwas nachweisbar, mit Bundschuh Schockbehandlung absprechen.',
+    'Nach 2–3 Tagen erneut Keimtest.',
+    'Bleibt es hoch oder ist das Wasser älter als 6 Monate: SystemFlush und Wasserwechsel.'],
+    measure:[['UltraShock','DPD No. 1','Desinfektion vorhanden?'],['pH','Phenol Red','Kontrolle']], nobath:true},
   {k:'kalk', t:'Weiße Ablagerungen / Kalkrand', steps:[
-    'pH messen – über 8 fällt Kalk aus. pH auf 7,2–7,6 senken.',
-    'Gesamthärte prüfen; über 12 °dH regelmäßig SoftWater dosieren.',
-    'Ränder mit einem für Acryl geeigneten Reiniger säubern, keine Scheuermittel.']},
+    'pH messen – über 8 fällt Kalk aus.',
+    'Beim Nachfüllen SoftWater geben.',
+    'Ränder mit einem für Acryl geeigneten Reiniger säubern, keine Scheuermittel.'],
+    measure:[['pH','Phenol Red','über 8 → Kalk'],['Alkalinität','Alkalinity-M','hoch → Kalk']]},
   {k:'messung', t:'Messwert wirkt unplausibel', steps:[
-    'Küvette gut ausspülen – Farbreste der letzten Messung verfälschen das Ergebnis.',
-    'Nach dem Einschalten ZERO gemacht? Mit klarem Probewasser wiederholen.',
-    'Tablette vollständig zerdrückt und aufgelöst? Countdown abgewartet?',
+    'Küvette gut ausspülen – Farbreste verfälschen das Ergebnis.',
+    'Nach dem Einschalten ZERO gemacht? Richtiger Parameter unten im Display (PH / CLO2 / TA)?',
+    'Tablette vollständig aufgelöst? T-Taste und OK/TEST gedrückt, Countdown abgewartet?',
     'Tabletten nicht mit den Fingern berühren, trocken lagern, Haltbarkeit prüfen.',
-    'Im Zweifel die Messung einfach wiederholen.']},
+    'Im Zweifel einfach als Einzelwert noch mal messen.']},
   {k:'durchfluss', t:'Schwache Düsen / Fehlermeldung Durchfluss', steps:[
     'Filter herausnehmen, sauberen Filter einsetzen.',
     'Wasserstand prüfen – alle Skimmer müssen unter Wasser sein.',
@@ -873,12 +934,27 @@ const HELP = [
     'Meldung bleibt: Armstark-Kundendienst anrufen.']},
 ];
 function vHelp(){
-  return `<div class="card"><h2>🆘 Hilfe bei Problemen</h2><p class="small" style="margin-top:0">Was ist los? Antippen für die Schritte.</p>
-  ${HELP.map(h=>`<details style="border-top:1px solid var(--line);padding:10px 0"><summary style="font-weight:600;cursor:pointer">${h.t}</summary>
+  return `<div class="card status crit" style="display:block"><b>Wann besser nicht baden</b>
+   <ul class="small" style="margin:6px 0 0;padding-left:18px">
+    <li>UltraShock über 5 mg/l</li><li>pH unter 6,2 oder über 8,0</li>
+    <li>Wasser trüb (Boden nicht klar sichtbar), grünlich oder riecht muffig/faulig</li>
+    <li>Wände oder Filter schmierig, Keimtest „hoch“</li>
+    <li>Nach dem Baden juckender Ausschlag oder Augenentzündung bei jemandem → erst klären</li></ul></div>
+  <div class="card"><h2>🆘 Was ist los?</h2><p class="small" style="margin-top:0">Antippen für die Schritte und welche Werte du zusätzlich messen solltest.</p>
+  ${HELP.map(h=>`<details style="border-top:1px solid var(--line);padding:10px 0"><summary style="font-weight:600;cursor:pointer">${h.nobath?'⚠️ ':''}${h.t}</summary>
    <ol style="margin:8px 0 0;padding-left:20px">${h.steps.map(x=>`<li style="margin-bottom:6px">${esc(x)}</li>`).join('')}</ol>
-   <button class="btn sm" data-view="wizard" style="margin-top:6px">Jetzt messen</button></details>`).join('')}
+   ${h.measure?`<h3>Zusätzlich messen</h3><table>${h.measure.map(([w,tab,why])=>`<tr><td><b>${w}</b><div class="small">${tab}</div></td><td class="small">${why}</td></tr>`).join('')}</table>`:''}
+   ${h.also?`<p class="small"><b>Außerdem:</b> ${esc(h.also)}</p>`:''}
+   <div class="row" style="margin-top:6px"><button class="btn sm" data-single="${h.measure?{'pH':'ph','UltraShock':'clo2','Alkalinität':'ta'}[h.measure[0][0]]:'ph'}">Einzelwert messen</button><button class="btn sm sec" data-view="wizard">Alles messen</button></div></details>`).join('')}
   </div>
-  <div class="card small"><b>Kontakt Armstark:</b> Kundendienst Deutschland +49 8532 925713, support@armstark.de<br><br>Hinweise nach der SpaBalancer-Pflegeanleitung bzw. allgemeinen Whirlpool-Pflegeregeln. Im Zweifel gilt das Etikett des Mittels.</div>`;
+  <div class="card"><h2>Deine PoolLab-Tabletten – wofür?</h2><table>
+   <tr><td>${kdot(1)} <b>Phenol Red</b></td><td class="small">pH-Wert. Bei jeder Messung.</td></tr>
+   <tr><td>${kdot(2)} <b>DPD No. 1</b></td><td class="small">UltraShock-Gehalt (Display 10-CLO2). Zeigt, ob noch Desinfektion im Wasser ist – der wichtigste Wert für Bakterien.</td></tr>
+   <tr><td>${kdot(3)} <b>Alkalinity-M</b></td><td class="small">Alkalinität. 1× pro Woche oder wenn der pH verrücktspielt.</td></tr>
+   <tr><td><b>DPD No. 3</b></td><td class="small">Gesamtchlor – nur bei Chlor-Pflege sinnvoll. Für dich nicht nötig.</td></tr>
+   <tr><td><b>CYA-Test</b></td><td class="small">Chlor-Stabilisator – nur bei Chlortabletten. Für dich nicht nötig.</td></tr>
+   <tr><td><b>Zusatz (nicht im Set)</b></td><td class="small">Harnstoff (Eintrag durch Badende) und Gesamthärte (Kalk). Gibt es als Reagenzien für das PoolLab nachzukaufen. Echte Bakterien zeigt nur ein Keimtest (Eintauchnährboden).</td></tr></table></div>
+  <div class="card small"><b>Kontakt Armstark:</b> Kundendienst Deutschland +49 8532 925713, support@armstark.de<br><br>Hinweise nach Bundschuh-Plan, SpaBalancer-Anleitung und allgemeinen Whirlpool-Pflegeregeln. Im Zweifel gilt das Etikett des Mittels. Bei gesundheitlichen Beschwerden ärztlich abklären lassen.</div>`;
 }
 
 /* ================= Geführte Messung ================= */
@@ -1020,7 +1096,8 @@ const after = {
     const f=document.getElementById('dform'); if(!f) return;
     f.addEventListener('submit',e=>{ e.preventDefault(); const d=Object.fromEntries(new FormData(f)); const p=P(); const at=new Date(d.at||Date.now()).toISOString();
       p.doses.push({at, what:d.what+(d.note?` (${d.note})`:''), amount:d.amount||'', by:getWho()}); p.doses.sort((a,b)=>a.at<b.at?-1:1); if(p.doses.length>400) p.doses.shift();
-      if (d.what==='Basic' && (!p.tasks.weekly || at>p.tasks.weekly)) p.tasks.weekly=at;
+      if (d.what==='Basic' && (!p.tasks.basic || at>p.tasks.basic)) p.tasks.basic=at;
+      if (d.what==='UltraShock' && (!p.tasks.us || at>p.tasks.us)) p.tasks.us=at;
       if (d.what==='SoftWater' && (!p.tasks.soft || at>p.tasks.soft)) p.tasks.soft=at;
       save(); f.reset(); toast('Zugabe gespeichert'); });
   },
@@ -1106,7 +1183,7 @@ const after = {
 };
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave]'); if(!t) return;
+  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave],[data-doseok],[data-dedit],[data-deditok],[data-single],[data-singlesave]'); if(!t) return;
   const p0=P(), F=n=>p0.filters.find(f=>f.n===+n), now=new Date().toISOString();
   if (t.dataset.close!==undefined){ if(e.target===t || t.tagName==='BUTTON') closeModal(); return; }
   if (t.dataset.wgo){ wiz.step=Math.max(0,Math.min(6,wiz.step+ +t.dataset.wgo)); if(wiz.step===5&&!wiz.ev) wiz.step=4; render(); window.scrollTo(0,0); return; }
@@ -1121,25 +1198,39 @@ document.addEventListener('click',e=>{
   if (t.dataset.fcleanin){ const f=F(t.dataset.fcleanin); f.cleanings++; f.lastClean=now; f.useMs=0; f.inAt=now; if(!f.since) f.since=now; p0.tasks.filter=now; logDose(p0, `Filter ${f.n} grundgereinigt (eingebaut)`, `${f.cleanings}. Grundreinigung`); closeModal(); save(); render(); toast(`Filter ${f.n}: ${f.cleanings}. Grundreinigung`); return; }
   if (t.dataset.frinsein){ const f=F(t.dataset.frinsein); f.rinses=(f.rinses||0)+1; p0.tasks.filter=now; logDose(p0, `Filter ${f.n} ausgespült (eingebaut)`); closeModal(); save(); render(); toast(`Filter ${f.n} ausgespült`); return; }
   if (t.dataset.phquick){ openPhQuick(); return; }
+  if (t.dataset.single){ openSingle(t.dataset.single); return; }
+  if (t.dataset.singlesave){ const k=t.dataset.singlesave, q=SINGLE[k], v=String(document.getElementById('sg_val').value).replace(',','.').trim(), val=Number(v);
+    if (v===''||isNaN(val)||val<q.min||val>q.max) return toast('Bitte einen gültigen Wert eintragen');
+    const wasHigh = isBS(p0) && phHigh(p0);
+    const m={id:Date.now().toString(36), at:now, ph:null, clo2:null, ta:null, th:null, temp:null, urea:null, note:'Einzelmessung', by:getWho()}; m[k]=val;
+    p0.log.push(m); if (k==='ph' && wasHigh) p0.tasks.ph=now;
+    closeModal(); save(); render(); toast(`${q.name}: ${fmt(val,q.dec)} gespeichert`); return; }
   if (t.dataset.phsave){ const v=String(document.getElementById('pq_val').value).replace(',','.').trim(), ph=Number(v);
     if (v===''||isNaN(ph)||ph<5||ph>9.5) return toast('Bitte einen pH-Wert eintragen, z. B. 7,1');
     p0.log.push({id:Date.now().toString(36), at:now, ph, clo2:null, ta:null, th:null, temp:null, note:'nur pH', by:getWho()}); p0.tasks.ph=now;
     closeModal(); save(); render(); toast(ph>p0.cfg.bs.phMax?`pH ${fmt(ph,2)} – noch über Ziel`:`pH ${fmt(ph,2)} – im Ziel ✓`); return; }
-  if (t.dataset.phdose){ const b=p0.cfg.bs; logDose(p0, 'pH-Minus (pH über Ziel)', `${b.minusG} g`); save(); render(); toast('Eingetragen ✓'); return; }
+  if (t.dataset.phdose){ const b=p0.cfg.bs; openDose({title:'pH-Minus einfüllen', product:'pH-Minus', amount:b.minusG, unit:'g', what:'pH-Minus (pH über Ziel)'}); return; }
+  if (t.dataset.doseok){ const o=window._dose||{}, v=String(document.getElementById('dz_amt').value).replace(',','.').trim(), a=Number(v);
+    if (v===''||isNaN(a)||a<0) return toast('Bitte eine Menge eintragen');
+    logDose(p0, o.what || `${o.product}${o.task?' (Woche)':''}`, `${fmt(a, a%1?1:0)} ${o.unit}`);
+    if (o.task) p0.tasks[o.task]=now;
+    closeModal(); save(); render(); toast(a!=o.amount?`${fmt(a)} ${o.unit} eingetragen (statt ${o.amount})`:'Eingetragen ✓'); return; }
   if (t.dataset.refill){ const b=p0.cfg.bs, last=p0.log[p0.log.length-1];
     document.getElementById('modal').innerHTML=`<div class="modal" data-close="1"><div class="card"><h2>Wasser nachgefüllt</h2>
       <label>Wie lange lief der Schlauch? (Minuten)</label><input type="number" id="rf_min" min="1" step="1" value="5" inputmode="numeric">
       <div style="text-align:center;margin-top:12px"><div style="font-size:15px">Jetzt einfüllen:</div>
       <div style="font-size:34px;font-weight:700;color:var(--brand)" id="rf_soft">${b.softPer5} ml SoftWater</div>
       <div style="font-size:26px;font-weight:700;color:var(--brand)">${b.minusG} g pH-Minus</div></div>
+      <div class="row"><div><label>SoftWater eingefüllt (ml)</label><input id="rf_softv" inputmode="decimal" value="${b.softPer5}"></div><div><label>pH-Minus eingefüllt (g)</label><input id="rf_phv" inputmode="decimal" value="${last&&last.ph!=null&&last.ph<b.phMin?0:b.minusG}"></div></div>
       ${last&&last.ph!=null&&last.ph<b.phMin?`<p class="small" style="color:var(--crit)">Achtung: Letzter pH war ${fmt(last.ph,2)} – unter ${fmt(b.phMin,1)}. Das pH-Minus diesmal weglassen.</p>`:''}
       <p class="small">Bei laufenden Pumpen zugeben, Mittel nicht mischen.</p>
       <button class="btn full" data-refillok="1" style="padding:14px">✓ Eingefüllt</button><button class="btn full ghost" data-close="1">Abbrechen – nichts eingetragen</button></div></div>`;
-    const inp=document.getElementById('rf_min'); inp.addEventListener('input',()=>{ const mn=Math.max(1,parseInt(inp.value)||5); document.getElementById('rf_soft').textContent=`${round5(mn/5*b.softPer5)} ml SoftWater`; });
+    const inp=document.getElementById('rf_min'); inp.addEventListener('input',()=>{ const mn=Math.max(1,parseInt(inp.value)||5); document.getElementById('rf_soft').textContent=`${round5(mn/5*b.softPer5)} ml SoftWater`; document.getElementById('rf_softv').value=round5(mn/5*b.softPer5); });
     return; }
-  if (t.dataset.refillok){ const b=p0.cfg.bs, mn=Math.max(1,parseInt(document.getElementById('rf_min').value)||5), last=p0.log[p0.log.length-1], skip=last&&last.ph!=null&&last.ph<b.phMin;
-    p0.doses.push({at:now, what:`Nachfüllen ${mn} Min.: SoftWater`, amount:`${round5(mn/5*b.softPer5)} ml`, by:getWho()});
-    if (!skip) p0.doses.push({at:new Date(Date.now()+1000).toISOString(), what:'Nachfüllen: pH-Minus', amount:`${b.minusG} g`, by:getWho()});
+  if (t.dataset.refillok){ const mn=Math.max(1,parseInt(document.getElementById('rf_min').value)||5), num=id=>Number(String(document.getElementById(id).value).replace(',','.'))||0;
+    const sw=num('rf_softv'), ph=num('rf_phv');
+    if (sw>0) p0.doses.push({at:now, what:`Nachfüllen ${mn} Min.: SoftWater`, amount:`${fmt(sw)} ml`, by:getWho()});
+    if (ph>0) p0.doses.push({at:new Date(Date.now()+1000).toISOString(), what:'Nachfüllen: pH-Minus', amount:`${fmt(ph)} g`, by:getWho()});
     closeModal(); save(); render(); toast('Eingetragen ✓'); return; }
   if (t.dataset.fnew){ const f=F(t.dataset.fnew); f.since=f.status==='in'?now:null; f.cleanings=0; f.lastClean=null; f.uses=f.status==='in'?1:0; if(f.status==='dirty') f.status='spare'; logDose(p0, `Filter ${f.n} durch neuen ersetzt`); save(); render(); toast(`Filter ${f.n} neu`); return; }
   if ((t.dataset.fedit||t.dataset.fsave) && !isAdmin()) return;
@@ -1158,10 +1249,13 @@ document.addEventListener('click',e=>{
   if (t.dataset.done==='filter' && p0.filters?.length){ openSwap(); return; }
   if (t.dataset.view){ e.preventDefault(); view=t.dataset.view; render(); window.scrollTo(0,0); }
   else if (t.dataset.pool){ cur=t.dataset.pool; render(); }
+  else if (t.dataset.done==='us' || t.dataset.done==='basic'){
+    const k=t.dataset.done, c=effCfg(P()), prod=k==='us'?'UltraShock':'Basic', def=k==='us'?c.usWeek:c.basicWeek;
+    openDose({title:`${prod} einfüllen`, product:prod, amount:def, unit:'ml', task:k});
+  }
   else if (t.dataset.done){
     const p=P(), k=t.dataset.done, task=getTasks(p).find(x=>x.k===k)||TASKS.find(x=>x.k===k); p.tasks[k]=new Date().toISOString();
-    if (k==='weekly'){ logDose(p, 'Basic + UltraShock (Woche)', `${p.cfg.basicWeek??'?'} ml / ${p.cfg.usWeek} ml`); }
-    else if (k==='soft'){ logDose(p, 'SoftWater', `${round5(50*p.cfg.vol/1000)} ml`); }
+    if (k==='soft'){ logDose(p, 'SoftWater', `${round5(50*p.cfg.vol/1000)} ml`); }
     else logDose(p, task.name+' erledigt');
     if (k==='change'){ p.filledAt=p.tasks[k]; }
     save(); render(); toast(task.name+' ✓');
@@ -1186,6 +1280,19 @@ document.addEventListener('click',e=>{
     p.baths.push({at, persons:n}); if(p.baths.length>300) p.baths.shift();
     p.doses.push({at, what:`UltraShock nach Bad (${n} Pers.)`, amount:`${ml} ml`, by:getWho()}); if(p.doses.length>400) p.doses.shift();
     closeModal(); save(); render(); toast('Eingetragen ✓');
+  }
+  else if (t.dataset.dedit){
+    const p=P(), d=p.doses.find(x=>x.at+'|'+x.what===t.dataset.dedit); if(!d) return;
+    window._dedit=t.dataset.dedit; const unit=(d.amount.match(/[a-zA-Z]+$/)||['ml'])[0], val=parseFloat(String(d.amount).replace(',','.'))||'';
+    document.getElementById('modal').innerHTML=`<div class="modal" data-close="1"><div class="card"><h2>Menge korrigieren</h2><p class="small">${esc(d.what)} · ${dtstr(d.at)}</p>
+      <label>Tatsächliche Menge (${unit})</label><input id="de_val" inputmode="decimal" value="${val}" style="font-size:20px">
+      <button class="btn full" data-deditok="${unit}">Speichern</button><button class="btn full ghost" data-close="1">Abbrechen</button></div></div>`;
+  }
+  else if (t.dataset.deditok){
+    const p=P(), d=p.doses.find(x=>x.at+'|'+x.what===window._dedit), v=Number(String(document.getElementById('de_val').value).replace(',','.'));
+    if (!d || isNaN(v)) return toast('Bitte eine Zahl eintragen');
+    d.amount=`${fmt(v, v%1?1:0)} ${t.dataset.deditok}`; d.edited=(getWho()||'')+' '+new Date().toLocaleDateString('de-DE');
+    closeModal(); save(); render(); toast('Korrigiert ✓');
   }
   else if (t.dataset.ddel && isAdmin()){
     if (t.dataset.sure!=='1'){ t.dataset.sure='1'; t.textContent='Löschen?'; return; }
