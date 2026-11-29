@@ -19,7 +19,19 @@
   "bilder/5/k5b.jpg": "1caf5ba23569a4c3",
   "audio/06.mp3": "668c28fcb9df0606",
   "bilder/6/k6a.jpg": "6025efd894ecd8e5",
-  "bilder/6/k6b.jpg": "82a0b7a8d7ed1cf4"
+  "bilder/6/k6b.jpg": "82a0b7a8d7ed1cf4",
+  "bilder/1/u07.jpg": "f903fdf48de46f80",
+  "bilder/1/u06.jpg": "8ab46ae08d7409a2",
+  "bilder/2/u04.jpg": "f1f102761016a2ed",
+  "bilder/2/u02.jpg": "406dadcb32562bdc",
+  "bilder/3/u05.jpg": "91202d4803d60189",
+  "bilder/3/u11.jpg": "2a3469094c19d53e",
+  "bilder/4/u03.jpg": "1a1981e16a984eb1",
+  "bilder/4/u09.jpg": "dd6dd05161400762",
+  "bilder/5/u13.jpg": "730161d4886293e8",
+  "bilder/5/u12.jpg": "83b9cb34c5b8fb59",
+  "bilder/6/u14.jpg": "77289c4a6eaa47c2",
+  "bilder/6/u15.jpg": "52b6e9db93cdc77f"
  },
  "config": [
   {
@@ -150,6 +162,160 @@
     }
    },
    "id": "k6-v1"
+  },
+  {
+   "kapitel": {
+    "1": {
+     "bilder": [
+      {
+       "id": "u07",
+       "ab": 0
+      },
+      {
+       "id": "k1a",
+       "ab": 9
+      },
+      {
+       "id": "u06",
+       "ab": 95.0
+      }
+     ]
+    }
+   },
+   "id": "k1-uns-v1"
+  },
+  {
+   "kapitel": {
+    "2": {
+     "bilder": [
+      {
+       "id": "u04",
+       "ab": 0
+      },
+      {
+       "id": "k2a",
+       "ab": 18
+      },
+      {
+       "id": "k2b",
+       "ab": 263
+      },
+      {
+       "id": "u02",
+       "ab": 376.1
+      }
+     ]
+    }
+   },
+   "id": "k2-uns-v1"
+  },
+  {
+   "kapitel": {
+    "3": {
+     "bilder": [
+      {
+       "id": "u05",
+       "ab": 0
+      },
+      {
+       "id": "k3a",
+       "ab": 83
+      },
+      {
+       "id": "k3b",
+       "ab": 216
+      },
+      {
+       "id": "k3c",
+       "ab": 340
+      },
+      {
+       "id": "u11",
+       "ab": 385.6
+      }
+     ]
+    }
+   },
+   "id": "k3-uns-v1"
+  },
+  {
+   "kapitel": {
+    "4": {
+     "bilder": [
+      {
+       "id": "u03",
+       "ab": 0
+      },
+      {
+       "id": "k4a",
+       "ab": 60
+      },
+      {
+       "id": "k4b",
+       "ab": 123
+      },
+      {
+       "id": "k4c",
+       "ab": 137
+      },
+      {
+       "id": "u09",
+       "ab": 366.6
+      }
+     ]
+    }
+   },
+   "id": "k4-uns-v1"
+  },
+  {
+   "kapitel": {
+    "5": {
+     "bilder": [
+      {
+       "id": "u13",
+       "ab": 0
+      },
+      {
+       "id": "k5a",
+       "ab": 18
+      },
+      {
+       "id": "k5b",
+       "ab": 92
+      },
+      {
+       "id": "u12",
+       "ab": 237.1
+      }
+     ]
+    }
+   },
+   "id": "k5-uns-v1"
+  },
+  {
+   "kapitel": {
+    "6": {
+     "bilder": [
+      {
+       "id": "u14",
+       "ab": 0
+      },
+      {
+       "id": "k6a",
+       "ab": 36
+      },
+      {
+       "id": "k6b",
+       "ab": 57
+      },
+      {
+       "id": "u15",
+       "ab": 262.4
+      }
+     ]
+    }
+   },
+   "id": "k6-uns-v1"
   }
  ]
 }
