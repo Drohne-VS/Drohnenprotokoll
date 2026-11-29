@@ -34,7 +34,7 @@ h1{font:400 clamp(36px,7vw,60px)/1.03 Gloock,Georgia,serif;margin:0;text-wrap:ba
  background-image:repeating-linear-gradient(transparent 0 31px,rgba(143,29,32,.08) 31px 32px)}
 .letter.nofoto{grid-template-columns:minmax(0,1fr)}
 .polaroid{width:clamp(110px,26vw,170px);background:#fff;padding:8px 8px 26px;box-shadow:0 6px 16px rgba(0,0,0,.25);transform:rotate(-3deg)}
-.polaroid img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.polaroid img{display:block;width:100%;height:auto}
 .anrede{font:600 clamp(28px,5vw,36px)/1.1 Caveat,cursive;color:var(--red2);margin:0 0 6px}
 .gruss{margin:0;font-size:17px;white-space:pre-line}
 .sig{font:600 clamp(26px,4.6vw,32px)/1.1 Caveat,cursive;color:var(--red2);margin:12px 0 0;text-align:right}
@@ -143,7 +143,7 @@ audio{width:100%;margin-top:14px}
 
 <main class="band" id="main" hidden><div class="wrap">
  <article class="letter" id="letter">
-  <div class="polaroid" id="pol" hidden><img id="foto" alt="Familienfoto"></div>
+  <div class="polaroid" id="pol" hidden><img id="foto" alt="Titelbild"></div>
   <div><p class="anrede" id="anrede"></p><p class="gruss" id="gruss"></p><p class="sig" id="sig"></p></div>
  </article>
  <div class="status"><h2 id="st"></h2><p id="st2"></p></div>
