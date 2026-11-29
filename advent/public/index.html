@@ -210,7 +210,8 @@ function open(tag){
  }else if(!k.audio){
   $('pbody').innerHTML='<p class="msg">Dieses Kapitel wird gerade noch eingelesen. Schaut bald wieder rein!</p>';
  }else{
-  const pics=k.bilder||[];
+  let pics=k.bilder||[];
+  if(K.foto&&pics.length&&pics[0].ab>0)pics=[{id:'__cover',ab:0},...pics];
   $('pbody').innerHTML=(pics.length?'<div class="stage" id="stage"></div>':'')+`<audio controls preload="metadata" src="/audio/${tag}.mp3"></audio><div class="row"><a class="btn" href="/audio/${tag}.mp3?download=1" download>Herunterladen</a></div>`;
   markSeen(tag);render();
   if(pics.length)slides(tag,pics,$('pbody').querySelector('audio'));
@@ -219,7 +220,7 @@ function open(tag){
 }
 function slides(tag,pics,audio){
  const st=$('stage');let shown=-1,k=0;
- const imgs=pics.map(b=>{const i=new Image();i.alt='';i.src=`/bilder/${tag}/${encodeURIComponent(b.id)}.jpg`;st.appendChild(i);return i});
+ const imgs=pics.map(b=>{const i=new Image();i.alt='';i.src=b.id==='__cover'?'/foto.jpg':`/bilder/${tag}/${encodeURIComponent(b.id)}.jpg`;st.appendChild(i);return i});
  const show=n=>{if(n===shown)return;shown=n;imgs.forEach((im,j)=>{if(j===n){im.className='';void im.offsetWidth;im.className='on kb'+(k++%4)}else im.classList.remove('on')})};
  const pick=()=>{const t=audio.currentTime||0,d=audio.duration||0;
   if(pics.some(b=>b.ab!=null)){let n=0;pics.forEach((b,j)=>{if(b.ab!=null&&t>=b.ab)n=j});return n}
