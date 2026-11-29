@@ -89,6 +89,47 @@ function ffmpeg(args) {
   });
 }
 
+// ---- Verschlüsselter Import aus dem Repo (advent/import) ----
+// Inhalte (Audios, Bilder) liegen AES-256-GCM-verschlüsselt im öffentlichen Repo; der Schlüssel nur in IMPORT_KEY.
+function decrypt(buf, key) {
+  const d = crypto.createDecipheriv('aes-256-gcm', key, buf.subarray(0, 12));
+  d.setAuthTag(buf.subarray(12, 28));
+  return Buffer.concat([d.update(buf.subarray(28)), d.final()]);
+}
+function runImport() {
+  const hex = process.env.IMPORT_KEY, dir = path.join(__dirname, 'import');
+  if (!hex || !fs.existsSync(path.join(dir, 'index.bin'))) return;
+  try {
+    const key = Buffer.from(hex, 'hex');
+    const idx = JSON.parse(decrypt(fs.readFileSync(path.join(dir, 'index.bin')), key).toString());
+    const doneFile = path.join(DATA, 'import-done.json');
+    let done = {}; try { done = JSON.parse(fs.readFileSync(doneFile, 'utf8')); } catch {}
+    let n = 0;
+    for (const it of idx.items || []) {
+      if (done[it.ziel] === it.hash) continue;
+      const ziel = path.normalize(path.join(DATA, it.ziel));
+      if (!ziel.startsWith(DATA)) continue;
+      fs.mkdirSync(path.dirname(ziel), { recursive: true });
+      fs.writeFileSync(ziel, decrypt(fs.readFileSync(path.join(dir, it.src)), key));
+      done[it.ziel] = it.hash; n++;
+    }
+    for (const op of idx.config || []) {
+      if (done['cfg:' + op.id]) continue;
+      const c = loadCfg();
+      if (op.foto !== undefined) c.foto = op.foto;
+      for (const [tag, k] of Object.entries(op.kapitel || {})) {
+        const kap = c.kapitel[+tag - 1]; if (!kap) continue;
+        if (k.titel) kap.titel = k.titel;
+        if (k.bilder) kap.bilder = k.bilder;
+      }
+      saveCfg(c); done['cfg:' + op.id] = true; n++;
+    }
+    fs.writeFileSync(doneFile, JSON.stringify(done, null, 1));
+    console.log('Import: ' + n + ' neue Einträge');
+  } catch (e) { console.error('Import fehlgeschlagen', e.message); }
+}
+runImport();
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
