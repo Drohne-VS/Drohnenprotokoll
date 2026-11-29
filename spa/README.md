@@ -45,3 +45,6 @@ eigener Render-Dienst `spa-pflege`, eigene Datenbank und Zugänge.
   Mengen beim Abhaken änderbar (`openDose`), Protokoll-Mengen nachträglich korrigierbar (✎, alle; ✕ nur Admin);
   Einzelwert-Messung (`openSingle`); Startseite zeigt jeweils den neuesten Wert je Parameter mit Datum;
   Hilfe: „Wann nicht baden“, je Problem „Zusätzlich messen“, Tabletten-Übersicht.
+- 29.11. mittags: Filter-Kreislauf (Bundschuh): eingebaut → alle 14 Tage nur ausspülen (Aufgabe `rinse`) →
+  nach 28 Tagen tauschen (Aufgabe `filter`, Vorschlag: am längsten im Vorrat) → ausgebauter „chemisch reinigen“ (`dirty`)
+  → `drying` → ab 1 Tag „In Vorrat“ (`spare`). Stand 29.11.: Filter 1 Vorrat, 2 chemisch reinigen, 3 eingebaut (Migration `fv3`).

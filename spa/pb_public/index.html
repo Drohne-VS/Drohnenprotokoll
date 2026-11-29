@@ -124,6 +124,7 @@ const TASKS = [
   {k:'ph',     name:'Wasser messen (pH + UltraShock)',     days:7,   start:1,  note:'Im Regelbetrieb 1× pro Woche, nach Neubefüllung täglich. Einmal pro Woche auch die Alkalinität. Am besten mit „Wasser messen – Schritt für Schritt“.'},
   {k:'us',     name:'UltraShock (Wochendosis)',            days:7,   note:'Mindestens 3 Stunden Abstand zu Basic.'},
   {k:'basic',  name:'Basic (Wochendosis)',                 days:7,   note:'Mindestens 3 Stunden Abstand zu UltraShock.'},
+  {k:'rinse',  name:'Eingebauten Filter ausspülen',        days:14,  note:'Filter herausnehmen, nur mit Wasser abspritzen, wieder einsetzen.'},
   {k:'filter', name:'Filter tauschen & reinigen',         days:14,  start:7,  note:'Sauberen Filter einsetzen, den alten mit Filterbrause und Filterreiniger säubern. Alle 1–2 Wochen, nach Neubefüllung 1–2× pro Woche.'},
   {k:'soft',   name:'SoftWater (monatlich)',              days:30,  note:'50 ml je 1.000 l, beim Nachfüllen anteilig.'},
   {k:'cover',  name:'Abdeckung reinigen / prüfen',        days:30,  note:'Unterseite auf muffigen Geruch prüfen.'},
@@ -139,7 +140,7 @@ function effCfg(p, mode){ // mode 'norm' = SpaBalancer/Normwerte
   const b=c.bs; return {...c, phMin:b.phMin, phMax:b.phMax, phCritLow:b.phCritLow, phCrit:b.phCrit, usWeek:b.usWeek, basicWeek:b.basicWeek, usMin:0.1};
 }
 function getTasks(p){
-  if (!isBS(p)) return TASKS.filter(t=>t.k!=='germ');
+  if (!isBS(p)) return TASKS.filter(t=>t.k!=='germ' && t.k!=='rinse');
   const b=p.cfg.bs;
   return TASKS.filter(t=>t.k!=='soft').map(t=>{
     if (t.k==='ph'){ const hi=phHigh(p);
@@ -148,7 +149,8 @@ function getTasks(p){
     if (t.k==='germ') return {...t, days:p.cfg.germDays, fixed:true};
     if (t.k==='us') return {...t, name:`UltraShock ${b.usWeek} ml (Woche)`};
     if (t.k==='basic') return {...t, name:`Basic ${b.basicWeek} ml (Woche)`};
-    if (t.k==='filter') return {...t, name:'Filter tauschen & ausspülen', days:b.rinseDays, fixed:true, start:null, note:`Sauberen Filter einsetzen, den ausgebauten nur ausspülen. Grundreinigung mit FilterClean erst nach ${p.cfg.filterDeepDays} Einsatztagen – die App zählt das je Filter mit.`};
+    if (t.k==='filter') return {...t, name:'Filter tauschen (aus dem Vorrat)', days:b.swapDays, fixed:true, start:null, note:`Alle ${b.swapDays} Tage: einen sauberen, trockenen Filter aus dem Vorrat einsetzen (die App schlägt den vor, der am längsten liegt). Den ausgebauten chemisch reinigen, trocknen lassen, dann in den Vorrat.`};
+    if (t.k==='rinse') return {...t, days:b.rinseDays, fixed:true, note:`Zwischen den Tauschterminen: den eingebauten Filter rausnehmen, nur mit Wasser abspritzen, wieder einsetzen.`};
     return t;
   });
 }
@@ -161,7 +163,7 @@ function defaultPool(type){
       vol, volConfirmed: type==='whirlpool',
       filterLifeMonths:12, filterMaxClean:25, filterDeepDays:90,
       plan: type==='whirlpool' ? 'bundschuh' : 'spabalancer',
-      bs: { phMin:6.5, phMax:6.8, phCritLow:6.2, phCrit:7.6, minusG:30, usWeek:30, basicWeek:30, softPer5:40, ctrlDays:7, rinseDays:14, dropDays:3 },
+      bs: { phMin:6.5, phMax:6.8, phCritLow:6.2, phCrit:7.6, minusG:30, usWeek:30, basicWeek:30, softPer5:40, ctrlDays:7, rinseDays:14, swapDays:28, dropDays:3 },
       ...defaultDoses(type, vol), dosesCustom:false,
       shockPer1000: 50,          // Schockbehandlung ml je 1.000 l (8 h einwirken)
       phMinusGper01: 10,         // g pH-Minus je 0,1 pH je 1.000 l (Etikett!)
@@ -283,6 +285,7 @@ function taskState(pool, t, now=Date.now()){
   if (phase && t.start) days = Math.min(days, t.start);
   let last = pool.tasks[t.k] ? new Date(pool.tasks[t.k]).getTime() : null;
   if (!last && t.k==='change' && pool.filledAt) last = new Date(pool.filledAt).getTime();
+  if (t.k==='rinse'){ const sw = pool.tasks.filter ? new Date(pool.tasks.filter).getTime() : null; if (sw && (!last || sw>last)) last = sw; }
   // Noch nie erledigt: Messen sofort, alles andere ab Start der App-Nutzung zählen
   const base = last ?? (t.k==='ph' ? now - days*DAY : new Date(pool.trackStart||now).getTime());
   const dueAt = base + days*DAY;
@@ -303,9 +306,10 @@ function filterWear(pool, f, now=Date.now()){
   const why = r>=0.8 ? (rA>=rC ? `Alter ${fmt(age,0)} von ${c.filterLifeMonths} Monaten` : `${f.cleanings} von ${c.filterMaxClean} Reinigungen`) : '';
   return {age, r, s, why};
 }
-const FSTAT = {in:['eingebaut','ok'], spare:['sauber, bereit','ok'], dirty:['ausgebaut – ausspülen','warn']};
+const FSTAT = {in:['eingebaut','ok'], dirty:['ausgebaut – chemisch reinigen','warn'], drying:['gereinigt – trocknet','ok'], spare:['im Vorrat (sauber & trocken)','ok']};
 function useDays(f, now=Date.now()){ return ((f.useMs||0) + (f.status==='in'&&f.inAt ? now-new Date(f.inAt).getTime() : 0))/DAY; }
-function deepDue(p,f){ return useDays(f) >= p.cfg.filterDeepDays; }
+function deepDue(p,f){ return isBS(p) ? false : useDays(f) >= p.cfg.filterDeepDays; }
+const dryDone = f => f.lastClean && (Date.now()-new Date(f.lastClean).getTime()) >= DAY;
 function getWho(){ try{ return localStorage.getItem('spa-who')||''; }catch(e){ return ''; } }
 function setWho(n){ try{ localStorage.setItem('spa-who', n); }catch(e){} }
 function logDose(p, what, amount){ p.doses.push({at:new Date().toISOString(), what, amount:amount||'', by:getWho()}); if(p.doses.length>400) p.doses.shift(); }
@@ -333,6 +337,10 @@ function migrate(s){
     if (!q.filters) q.filters=d.filters;
     if (!q.germs) q.germs=[];
     if (!q.trackStart) q.trackStart=new Date().toISOString();
+    if (k==='whirlpool' && q.filters?.length===3 && !q.fv3){ q.fv3=1; const [f1,f2,f3]=q.filters, nowI=new Date().toISOString();
+      f1.status='spare'; if(!f1.lastClean){ f1.lastClean=nowI; f1.cleanings=Math.max(1,f1.cleanings||0); } f1.inAt=null;
+      f2.status='dirty'; f2.inAt=null;
+      if (f3.status!=='in'){ f3.status='in'; f3.inAt=nowI; } if(!q.tasks.filter) q.tasks.filter=f3.inAt||nowI; }
     if (q.tasks.weekly){ q.tasks.us=q.tasks.us||q.tasks.weekly; q.tasks.basic=q.tasks.basic||q.tasks.weekly; delete q.tasks.weekly; }
     ['us','basic'].forEach(k=>{ if(q.cfg.intervals[k]==null) q.cfg.intervals[k]=7; });
     q.cfg.bs = {...d.cfg.bs, ...(p.cfg?.bs||{})};
@@ -516,14 +524,13 @@ function homeTodo(p){
     const g = gapUntil(p,t.k);
     if (g && st.due<=0){ L.push({when:0, s:'ok', title:t.name, sub:`Abstand zum ${t.k==='us'?'Basic':'UltraShock'}: frühestens ab <b>${new Date(g).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr</b>`, label:'später heute', btn:''}); return; }
     L.push({when:st.due, s:st.s, title:t.name, sub:dueHint(p,t.k).replace(/^<br>/,''), label:st.label,
-      btn: t.k==='ph'?`<button class="btn sm" data-view="wizard">Messen</button>` : t.k==='germ'?`<button class="btn sm sec" data-view="measure">Eintragen</button>` : `<button class="btn sm sec" data-done="${t.k}">Erledigt</button>`}); });
+      btn: t.k==='ph'?`<button class="btn sm" data-view="wizard">Messen</button>` : t.k==='filter'&&isBS(p)?`<button class="btn sm sec" data-done="filter">Tauschen</button>` : t.k==='germ'?`<button class="btn sm sec" data-view="measure">Eintragen</button>` : `<button class="btn sm sec" data-done="${t.k}">Erledigt</button>`}); });
   (p.filters||[]).forEach(f=>{
-    if (f.status==='dirty') L.push(deepDue(p,f)
-      ? {when:0, s:'warn', title:`Filter ${f.n} grundreinigen`, sub:`${fmt(useDays(f),0)} Einsatztage – mit FilterClean`, label:'heute', btn:`<button class="btn sm sec" data-fclean="${f.n}">Erledigt</button>`}
-      : {when:0, s:'warn', title:`Filter ${f.n} ausspülen`, sub:'liegt ausgebaut bereit', label:'heute', btn:`<button class="btn sm sec" data-frinse="${f.n}">Erledigt</button>`});
-    else if (f.status==='spare' && deepDue(p,f)) L.push({when:0, s:'warn', title:`Filter ${f.n} grundreinigen`, sub:`${fmt(useDays(f),0)} Einsatztage`, label:'heute', btn:`<button class="btn sm sec" data-fclean="${f.n}">Erledigt</button>`});
+    if (f.status==='dirty') L.push({when:0, s:'warn', title:`Filter ${f.n} chemisch reinigen`, sub:'mit FilterClean, danach trocknen lassen', label:'heute', btn:`<button class="btn sm sec" data-fclean="${f.n}">Gereinigt</button>`});
+    else if (f.status==='drying') L.push(dryDone(f)
+      ? {when:0, s:'ok', title:`Filter ${f.n} trocken?`, sub:'Dann in den Vorrat legen', label:'heute', btn:`<button class="btn sm sec" data-fstore="${f.n}">In Vorrat</button>`}
+      : {when:1, s:'ok', title:`Filter ${f.n} trocknet`, sub:'ab morgen in den Vorrat', label:'morgen', btn:''});
     const w=filterWear(p,f); if (w.s==='crit') L.push({when:0, s:'warn', title:`Filter ${f.n} ersetzen`, sub:w.why, label:'bald', btn:`<button class="btn sm sec" data-view="tasks">Ansehen</button>`});
-    else if (f.status==='in'){ const rest=Math.ceil(p.cfg.filterDeepDays-useDays(f)); if (rest>0 && rest<=7) L.push({when:rest, s:'ok', title:`Filter ${f.n} grundreinigen`, sub:'beim nächsten Tausch', label:rest===1?'morgen':`in ${rest} Tagen`, btn:''}); }
   });
   return L.sort((a,b)=>a.when-b.when);
 }
@@ -702,26 +709,40 @@ function vMeasure(){
 
 function filterCard(p){
   if (!p.filters?.length) return '';
-  const c=p.cfg;
+  const c=p.cfg, bs=isBS(p), b=c.bs;
+  const order={in:0,dirty:1,drying:2,spare:3};
+  const list=[...p.filters].sort((x,y)=>order[x.status]-order[y.status] || x.n-y.n);
   return `<div class="card"><h2>Filter</h2>
-  <p class="small" style="margin-top:0">Filter mit 1, 2, 3 beschriften. Beim Tausch wird erfasst, welcher Filter eingesetzt wird; der ausgebaute wird nach dem Reinigen gezählt.</p>
-  ${p.filters.map(f=>{const w=filterWear(p,f), st=FSTAT[f.status]; const pct=Math.min(100,Math.round(w.r*100));
+  ${bs?`<div class="banner small" style="margin-bottom:8px"><b>So läuft der Kreislauf:</b><br>
+   ① <b>Eingebaut</b> – alle ${b.rinseDays} Tage rausnehmen, nur mit Wasser ausspülen, wieder rein.<br>
+   ② Nach ${b.swapDays} Tagen <b>tauschen</b>: sauberen Filter aus dem Vorrat einsetzen.<br>
+   ③ Den ausgebauten <b>chemisch reinigen</b> (FilterClean).<br>
+   ④ <b>Trocknen</b> lassen, dann in den <b>Vorrat</b>.</div>`:''}
+  ${list.map(f=>{const w=filterWear(p,f), st=FSTAT[f.status]||[f.status,'ok'];
+   const inDays = f.status==='in'&&f.inAt ? Math.floor((Date.now()-new Date(f.inAt))/DAY) : null;
+   const restDays = f.status==='in'&&f.inAt ? Math.floor((Date.now()-new Date(f.lastClean||f.inAt))/DAY) : null;
    return `<div class="task" style="align-items:flex-start"><div style="font-size:26px;font-weight:700;width:34px;text-align:center;color:var(--brand)">${f.n}</div>
-   <div class="grow"><b>${st[0]}</b> ${deepDue(p,f)?'<span class="tag warn">Grundreinigung fällig</span>':''} ${w.s!=='ok'?`<span class="tag ${w.s}">${w.s==='crit'?'ersetzen':'bald ersetzen'}</span>`:''}
-    <div class="small">Einsatz seit Grundreinigung: <b>${fmt(useDays(f),0)} von ${c.filterDeepDays} Tagen</b> · ${f.rinses||0}× ausgespült</div>
-    <div style="height:6px;background:var(--line);border-radius:3px;margin:4px 0 6px"><div style="height:6px;width:${Math.min(100,Math.round(useDays(f)/c.filterDeepDays*100))}%;border-radius:3px;background:var(--${deepDue(p,f)?'warn':'brand'})"></div></div>
-    <div class="small">${f.since?`gekauft/erster Einbau ${dstr(f.since)} (${fmt(w.age,1)} Mon.)`:'noch nicht benutzt'} · ${f.cleanings}× grundgereinigt${f.lastClean?` · zuletzt ${dstr(f.lastClean)}`:''}</div>
-    <div class="seg" style="margin-top:6px">${f.status==='dirty'?`<button data-frinse="${f.n}">✓ Ausgespült</button><button data-fclean="${f.n}">✓ Grundgereinigt</button>`:''}${f.status==='spare'&&deepDue(p,f)?`<button data-fclean="${f.n}">✓ Grundgereinigt</button>`:''}${f.status==='in'?`<button data-done="filter">Tauschen</button>`:''}<button data-fnew="${f.n}">Durch neuen ersetzt</button>${isAdmin()?`<button data-fedit="${f.n}">✎ Korrigieren</button>`:''}</div>
+   <div class="grow"><b>${st[0]}</b> ${!bs&&deepDue(p,f)?'<span class="tag warn">Grundreinigung fällig</span>':''} ${w.s!=='ok'?`<span class="tag ${w.s}">${w.s==='crit'?'ersetzen':'bald ersetzen'}</span>`:''}
+    <div class="small">${f.status==='in'&&inDays!=null?`seit ${inDays} Tag${inDays===1?'':'en'} eingebaut${bs?` · Tausch nach ${b.swapDays} Tagen`:''}`:''}${f.status==='spare'&&f.lastClean?`im Vorrat seit ${dstr(f.lastClean)}`:''}${f.status==='drying'&&f.lastClean?`gereinigt am ${dstr(f.lastClean)}`:''}</div>
+    ${!bs?`<div class="small">Einsatz seit Grundreinigung: <b>${fmt(useDays(f),0)} von ${c.filterDeepDays} Tagen</b></div>`:''}
+    <div class="small">${f.cleanings}× chemisch gereinigt · ${f.rinses||0}× ausgespült${f.since?` · erster Einbau ${dstr(f.since)}`:''}</div>
+    <div class="seg" style="margin-top:6px">
+     ${f.status==='in'?`${bs?`<button data-done="rinse">✓ Ausgespült</button>`:''}<button data-done="filter">Tauschen</button>`:''}
+     ${f.status==='dirty'?`<button data-fclean="${f.n}">✓ Chemisch gereinigt</button>`:''}
+     ${f.status==='drying'?`<button data-fstore="${f.n}">✓ Trocken – in Vorrat</button>`:''}
+     ${isAdmin()?`<button data-fedit="${f.n}">✎ Korrigieren</button><button data-fnew="${f.n}">Durch neuen ersetzt</button>`:''}</div>
    </div></div>`}).join('')}
-   <div class="hint">Ausspülen bei jedem Tausch. Grundreinigung mit FilterClean nach ${c.filterDeepDays} Tagen im Pool – gezählt wird nur die Zeit, in der der Filter eingebaut war. Austausch gegen neuen nach ${c.filterLifeMonths} Monaten oder ${c.filterMaxClean} Grundreinigungen (Richtwerte).</div></div>`;
+   <div class="hint">Austausch gegen einen neuen Filter nach ${c.filterLifeMonths} Monaten oder ${c.filterMaxClean} chemischen Reinigungen (Richtwerte, unter „Mehr“ änderbar).</div></div>`;
 }
 function openSwap(){
   const p=P(), inF=p.filters.find(f=>f.status==='in');
-  const opts=p.filters.filter(f=>f.status!=='in');
+  const spare=p.filters.filter(f=>f.status==='spare').sort((a,b)=>(a.lastClean||'')<(b.lastClean||'')?-1:1);
+  const others=p.filters.filter(f=>f.status==='drying'||f.status==='dirty');
   document.getElementById('modal').innerHTML=`<div class="modal" data-close="1"><div class="card"><h2>Filter tauschen</h2>
-   <p class="small">${inF?`Filter ${inF.n} kommt raus – danach ausspülen${deepDue(P(),inF)?' (bei ihm ist die Grundreinigung fällig)':''}.`:''} Welchen Filter setzt du ein?</p>
-   ${opts.map(f=>`<button class="btn full ${f.status==='spare'?'':'sec'}" data-swapin="${f.n}">Filter ${f.n} einsetzen <span style="font-weight:400">(${FSTAT[f.status][0]})</span></button>`).join('')}
-   ${inF?`<button class="btn full ghost" data-frinsein="${inF.n}">Nicht getauscht – Filter ${inF.n} nur ausgespült</button><button class="btn full ghost" data-fcleanin="${inF.n}">Nicht getauscht – Filter ${inF.n} grundgereinigt</button>`:''}
+   <p class="small">${inF?`Filter ${inF.n} kommt raus und muss danach <b>chemisch gereinigt</b> werden.`:''}</p>
+   ${spare.length?spare.map((f,i)=>`<button class="btn full ${i?'sec':''}" data-swapin="${f.n}">Filter ${f.n} aus dem Vorrat einsetzen${i===0&&spare.length>1?' <span style="font-weight:400">(empfohlen – liegt am längsten)</span>':''}</button>`).join('')
+     :`<p class="small" style="color:var(--crit)"><b>Kein Filter im Vorrat.</b> Erst einen ausgebauten Filter chemisch reinigen und trocknen lassen.</p>`}
+   ${others.length?`<details class="small" style="margin-top:8px"><summary>Trotzdem einen anderen einsetzen</summary>${others.map(f=>`<button class="btn full ghost" data-swapin="${f.n}">Filter ${f.n} (${FSTAT[f.status][0]})</button>`).join('')}</details>`:''}
    <button class="btn full ghost" data-close="1">Abbrechen</button></div></div>`;
 }
 function openFilterEdit(n){
@@ -812,7 +833,7 @@ function vSettings(){
    <div class="row"><div><label>pH-Minus je Gabe (g)</label>${num('bs_minusG',c.bs.minusG,'1')}</div><div></div></div>
    <div class="row"><div><label>UltraShock/Woche (ml)</label>${num('bs_usWeek',c.bs.usWeek,'5')}</div><div><label>Basic/Woche (ml)</label>${num('bs_basicWeek',c.bs.basicWeek,'5')}</div></div>
    <div class="row"><div><label>SoftWater je 5 Min. Nachfüllen (ml)</label>${num('bs_softPer5',c.bs.softPer5,'5')}</div><div><label>Kontrollmessung (pH im Ziel) alle (Tage)</label>${num('bs_ctrlDays',c.bs.ctrlDays,'1')}</div></div>
-   <div class="row"><div><label>Filter tauschen/ausspülen alle (Tage)</label>${num('bs_rinseDays',c.bs.rinseDays,'1')}</div><div><label>Grundreinigung nach Einsatztagen</label>${num('filterDeepDays',c.filterDeepDays,'1')}</div></div>
+   <div class="row"><div><label>Filter tauschen alle (Tage)</label>${num('bs_swapDays',c.bs.swapDays,'1')}</div><div><label>Eingebauten ausspülen alle (Tage)</label>${num('bs_rinseDays',c.bs.rinseDays,'1')}</div></div>
    <h3>Dosierung (SpaBalancer/Norm)</h3>
    <div class="row"><div><label>UltraShock wöchentlich (ml)</label>${num('usWeek',c.usWeek,'5')}</div><div><label>Basic wöchentlich (ml)</label>${num('basicWeek',c.basicWeek,'5')}</div></div>
    <div class="hint">Voreinstellung aus der SpaBalancer-Tabelle${p.type==='swimspa'?' (Swim-Spa: Basic bitte selbst eintragen)':''}. Bei geändertem Volumen wird neu berechnet, solange du die Werte nicht selbst geändert hast.</div>
@@ -1139,7 +1160,7 @@ const after = {
       c.volConfirmed = true;
       const fc=n('filterCount'); if (fc!=null && fc>=0 && fc<=6 && fc!==p.filters.length){ while(p.filters.length<fc) p.filters.push({n:p.filters.length+1,status:p.filters.length?'spare':'in',since:null,cleanings:0,lastClean:null,uses:0}); p.filters.length=fc; }
       c.plan = f.get('plan')||c.plan;
-      for (const k of ['phMin','phMax','minusG','dropDays','usWeek','basicWeek','softPer5','ctrlDays','rinseDays']){ const v=n('bs_'+k); if(v!=null) c.bs[k]=v; }
+      for (const k of ['phMin','phMax','minusG','dropDays','usWeek','basicWeek','softPer5','ctrlDays','rinseDays','swapDays']){ const v=n('bs_'+k); if(v!=null) c.bs[k]=v; }
       for (const k of ['filterDeepDays','filterMaxClean','shockPer1000','phMinusGper01','phPlusGper01','phMin','phMax','phCrit','phCritLow','usMin','usMax','taMin','taMax','taPlusGper10','hardMax','ureaMax','germDays']){ const v=n(k); if(v!=null) c[k]=v; }
       TASKS.forEach(t=>{const v=n('int_'+t.k); if(v) c.intervals[t.k]=v;});
       save(); render(); toast('Gespeichert');
@@ -1183,7 +1204,7 @@ const after = {
 };
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave],[data-doseok],[data-dedit],[data-deditok],[data-single],[data-singlesave]'); if(!t) return;
+  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave],[data-doseok],[data-dedit],[data-deditok],[data-single],[data-singlesave],[data-fstore]'); if(!t) return;
   const p0=P(), F=n=>p0.filters.find(f=>f.n===+n), now=new Date().toISOString();
   if (t.dataset.close!==undefined){ if(e.target===t || t.tagName==='BUTTON') closeModal(); return; }
   if (t.dataset.wgo){ wiz.step=Math.max(0,Math.min(6,wiz.step+ +t.dataset.wgo)); if(wiz.step===5&&!wiz.ev) wiz.step=4; render(); window.scrollTo(0,0); return; }
@@ -1192,8 +1213,9 @@ document.addEventListener('click',e=>{
   if (t.dataset.swapin){ const out=p0.filters.find(f=>f.status==='in'), inn=F(t.dataset.swapin);
     if(out){ out.status='dirty'; if(!out.uses) out.uses=1; if(out.inAt) out.useMs=(out.useMs||0)+(Date.now()-new Date(out.inAt).getTime()); out.inAt=null; }
     inn.status='in'; inn.inAt=now; inn.uses=(inn.uses||0)+1; if(!inn.since) inn.since=now;
-    p0.tasks.filter=now; logDose(p0, `Filter getauscht: ${out?out.n:'–'} → ${inn.n}`); closeModal(); save(); render(); toast(`Filter ${inn.n} eingesetzt`); return; }
-  if (t.dataset.fclean){ const f=F(t.dataset.fclean); f.cleanings++; f.lastClean=now; f.useMs=0; f.status='spare'; logDose(p0, `Filter ${f.n} grundgereinigt`, `${f.cleanings}. Grundreinigung`); save(); render(); toast(`Filter ${f.n}: ${f.cleanings}. Grundreinigung`); return; }
+    p0.tasks.filter=now; p0.tasks.rinse=now; logDose(p0, `Filter getauscht: ${out?out.n:'–'} → ${inn.n}`); closeModal(); save(); render(); toast(`Filter ${inn.n} eingesetzt`); return; }
+  if (t.dataset.fclean){ const f=F(t.dataset.fclean); f.cleanings++; f.lastClean=now; f.useMs=0; f.status=isBS(p0)?'drying':'spare'; logDose(p0, `Filter ${f.n} chemisch gereinigt`, `${f.cleanings}. Reinigung`); save(); render(); toast(`Filter ${f.n} gereinigt – jetzt trocknen lassen`); return; }
+  if (t.dataset.fstore){ const f=F(t.dataset.fstore); f.status='spare'; logDose(p0, `Filter ${f.n} trocken – in Vorrat`); save(); render(); toast(`Filter ${f.n} im Vorrat ✓`); return; }
   if (t.dataset.frinse){ const f=F(t.dataset.frinse); f.rinses=(f.rinses||0)+1; f.status='spare'; logDose(p0, `Filter ${f.n} ausgespült`); save(); render(); toast(`Filter ${f.n} ausgespült`); return; }
   if (t.dataset.fcleanin){ const f=F(t.dataset.fcleanin); f.cleanings++; f.lastClean=now; f.useMs=0; f.inAt=now; if(!f.since) f.since=now; p0.tasks.filter=now; logDose(p0, `Filter ${f.n} grundgereinigt (eingebaut)`, `${f.cleanings}. Grundreinigung`); closeModal(); save(); render(); toast(`Filter ${f.n}: ${f.cleanings}. Grundreinigung`); return; }
   if (t.dataset.frinsein){ const f=F(t.dataset.frinsein); f.rinses=(f.rinses||0)+1; p0.tasks.filter=now; logDose(p0, `Filter ${f.n} ausgespült (eingebaut)`); closeModal(); save(); render(); toast(`Filter ${f.n} ausgespült`); return; }
@@ -1247,6 +1269,7 @@ document.addEventListener('click',e=>{
     { const ud=Math.max(0,parseInt(v('fe_use'))||0); f.useMs=ud*DAY; f.inAt = st==='in' ? new Date().toISOString() : null; } if(f.since&&!f.uses) f.uses=1;
     logDose(p0, `Filter ${f.n} korrigiert`); closeModal(); save(); render(); toast('Gespeichert'); return; }
   if (t.dataset.done==='filter' && p0.filters?.length){ openSwap(); return; }
+  if (t.dataset.done==='rinse'){ const f=p0.filters.find(x=>x.status==='in'); if(f) f.rinses=(f.rinses||0)+1; p0.tasks.rinse=now; logDose(p0, `Filter ${f?f.n:''} ausgespült (eingebaut)`); save(); render(); toast('Ausgespült ✓'); return; }
   if (t.dataset.view){ e.preventDefault(); view=t.dataset.view; render(); window.scrollTo(0,0); }
   else if (t.dataset.pool){ cur=t.dataset.pool; render(); }
   else if (t.dataset.done==='us' || t.dataset.done==='basic'){
