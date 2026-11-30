@@ -117,6 +117,7 @@ function runImport() {
       if (done['cfg:' + op.id]) continue;
       const c = loadCfg();
       if (op.foto !== undefined) c.foto = op.foto;
+      if (Array.isArray(op.familie)) c.familie = op.familie.filter(x => /^[a-z0-9]+$/.test(x));
       for (const [tag, k] of Object.entries(op.kapitel || {})) {
         const kap = c.kapitel[+tag - 1]; if (!kap) continue;
         if (k.titel) kap.titel = k.titel;
@@ -153,7 +154,7 @@ const server = http.createServer(async (req, res) => {
       if (!isFamily(req)) return send(res, 401, { fehler: 'login' });
       const c = loadCfg(), admin = isAdmin(req), heute = berlinToday();
       return send(res, 200, {
-        titel: c.titel, buch: c.buch, anrede: c.anrede, gruss: c.gruss, unterschrift: c.unterschrift, foto: c.foto, heute, jahr: YEAR, eltern: admin,
+        titel: c.titel, buch: c.buch, anrede: c.anrede, gruss: c.gruss, unterschrift: c.unterschrift, foto: c.foto, familie: c.familie || [], heute, jahr: YEAR, eltern: admin,
         kapitel: c.kapitel.map(k => {
           const offen = admin || unlocked(k.tag);
           return { tag: k.tag, offen, titel: offen ? k.titel : null, audio: offen && fs.existsSync(audioFile(k.tag)), bilder: offen ? (k.bilder || []).map(b => ({ id: b.id, ab: b.ab ?? null })) : [] };
@@ -173,6 +174,10 @@ const server = http.createServer(async (req, res) => {
       if (!isFamily(req)) return send(res, 401, { fehler: 'login' });
       if (tag < 1 || tag > 24 || !(isAdmin(req) || unlocked(tag))) return send(res, 403, { fehler: 'Noch verschlossen' });
       return sendFile(req, res, path.join(BILDER, String(tag), m[2] + '.jpg'), 'image/jpeg');
+    }
+    if ((m = /^\/familie\/([a-z0-9]+)\.jpg$/.exec(p))) {
+      if (!isFamily(req)) return send(res, 401, { fehler: 'login' });
+      return sendFile(req, res, path.join(BILDER, 'familie', m[1] + '.jpg'), 'image/jpeg');
     }
     if (p === '/foto.jpg') {
       if (!isFamily(req)) return send(res, 401, { fehler: 'login' });

@@ -31,7 +31,22 @@
   "bilder/5/u13.jpg": "730161d4886293e8",
   "bilder/5/u12.jpg": "83b9cb34c5b8fb59",
   "bilder/6/u14.jpg": "77289c4a6eaa47c2",
-  "bilder/6/u15.jpg": "52b6e9db93cdc77f"
+  "bilder/6/u15.jpg": "52b6e9db93cdc77f",
+  "bilder/familie/f01.jpg": "a00757851d7a770f",
+  "bilder/familie/f02.jpg": "406dadcb32562bdc",
+  "bilder/familie/f03.jpg": "1a1981e16a984eb1",
+  "bilder/familie/f04.jpg": "f1f102761016a2ed",
+  "bilder/familie/f05.jpg": "91202d4803d60189",
+  "bilder/familie/f06.jpg": "8ab46ae08d7409a2",
+  "bilder/familie/f07.jpg": "f903fdf48de46f80",
+  "bilder/familie/f08.jpg": "d15e38539457c2ee",
+  "bilder/familie/f09.jpg": "dd6dd05161400762",
+  "bilder/familie/f10.jpg": "2b04684354da36d1",
+  "bilder/familie/f11.jpg": "2a3469094c19d53e",
+  "bilder/familie/f12.jpg": "83b9cb34c5b8fb59",
+  "bilder/familie/f13.jpg": "730161d4886293e8",
+  "bilder/familie/f14.jpg": "77289c4a6eaa47c2",
+  "bilder/familie/f15.jpg": "52b6e9db93cdc77f"
  },
  "config": [
   {
@@ -316,6 +331,26 @@
     }
    },
    "id": "k6-uns-v1"
+  },
+  {
+   "familie": [
+    "f01",
+    "f02",
+    "f03",
+    "f04",
+    "f05",
+    "f06",
+    "f07",
+    "f08",
+    "f09",
+    "f10",
+    "f11",
+    "f12",
+    "f13",
+    "f14",
+    "f15"
+   ],
+   "id": "familie-v1"
   }
  ]
 }
