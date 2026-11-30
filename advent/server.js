@@ -117,6 +117,7 @@ function runImport() {
       if (done['cfg:' + op.id]) continue;
       const c = loadCfg();
       if (op.foto !== undefined) c.foto = op.foto;
+      for (const f of ['titel', 'buch', 'anrede', 'gruss', 'unterschrift']) if (typeof op[f] === 'string') c[f] = op[f];
       if (Array.isArray(op.familie)) c.familie = op.familie.filter(x => /^[a-z0-9]+$/.test(x));
       for (const [tag, k] of Object.entries(op.kapitel || {})) {
         const kap = c.kapitel[+tag - 1]; if (!kap) continue;
