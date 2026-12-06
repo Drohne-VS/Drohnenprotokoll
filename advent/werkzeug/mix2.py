@@ -174,6 +174,14 @@ def busy(n=3):
         out[i:i + len(tt)] += np.sin(2 * np.pi * 425 * tt) * np.minimum(1, np.minimum(tt / .01, (.48 - tt) / .01))
     return bp(out, 300, 3400) * .08
 
+def handbell(n=5):
+    out = np.zeros(int(SR * (n * .32 + 1.5)))
+    for k in range(n):
+        i = int(k * .32 * SR); tt = np.arange(int(SR * 1.4)) / SR; f = 1180 * rng.uniform(.995, 1.005)
+        s = sum(a * np.sin(2 * np.pi * f * r * tt) * np.exp(-tt * d) for r, a, d in [(1, 1, 3), (2.0, .5, 5), (2.76, .35, 7), (5.4, .2, 12)])
+        out[i:i + len(tt)] += s * (1 if k % 2 == 0 else .7)
+    return out / np.abs(out).max() * .12
+
 def whoosh(dur=2.8, f_start=2600, f_end=180):
     n = int(SR * dur); t = np.arange(n) / SR; x = rng.standard_normal(n); out = np.zeros(n)
     blk = 1024; zi = None
@@ -244,6 +252,7 @@ for t in cues.get('doorbell', []):
 for t in cues.get('growl', []): sfx.add(growl(), V + t, pan=0, gain=1.6)
 for t in cues.get('hammer', []): sfx.add(hammer(), V + t, pan=-.3, gain=1.2)
 for t in cues.get('busy', []): sfx.add(busy(), V + t, pan=.2, gain=1.0)
+for t in cues.get('handbell', []): sfx.add(handbell(), V + t, pan=-.2, gain=1.0)
 for t in cues.get('knock', []): sfx.add(knock(), V + t, pan=.1, gain=1.6)
 for t in cues.get('whoosh', []): sfx.add(whoosh(), V + t, gain=2.5)
 

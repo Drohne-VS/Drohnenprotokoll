@@ -61,7 +61,13 @@
   "bilder/9/k9a.jpg": "9a80d9595c044349",
   "bilder/9/k9b.jpg": "e260e8139023344b",
   "bilder/9/u03.jpg": "1a1981e16a984eb1",
-  "bilder/9/u05.jpg": "91202d4803d60189"
+  "bilder/9/u05.jpg": "91202d4803d60189",
+  "audio/10.mp3": "542e440ab7db1863",
+  "bilder/10/k10a.jpg": "beae50597d6e07e0",
+  "bilder/10/k10b.jpg": "3d1d7f0ee70d7f7f",
+  "bilder/10/k10c.jpg": "16e9cf2068f1bf84",
+  "bilder/10/u07.jpg": "f903fdf48de46f80",
+  "bilder/10/u14.jpg": "77289c4a6eaa47c2"
  },
  "config": [
   {
@@ -448,6 +454,36 @@
     }
    },
    "id": "k9-v1"
+  },
+  {
+   "kapitel": {
+    "10": {
+     "titel": "Sondereinsatz zum Nikolaustag",
+     "bilder": [
+      {
+       "id": "u07",
+       "ab": 0
+      },
+      {
+       "id": "k10a",
+       "ab": 31
+      },
+      {
+       "id": "k10c",
+       "ab": 104
+      },
+      {
+       "id": "k10b",
+       "ab": 231
+      },
+      {
+       "id": "u14",
+       "ab": 309.8
+      }
+     ]
+    }
+   },
+   "id": "k10-v1"
   }
  ]
 }
