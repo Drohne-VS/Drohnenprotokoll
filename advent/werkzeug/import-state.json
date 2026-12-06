@@ -56,7 +56,12 @@
   "bilder/8/k8a.jpg": "72883555a76a2dd1",
   "bilder/8/k8b.jpg": "6108cea49cfdbe17",
   "bilder/8/u06.jpg": "8ab46ae08d7409a2",
-  "bilder/8/u08.jpg": "d15e38539457c2ee"
+  "bilder/8/u08.jpg": "d15e38539457c2ee",
+  "audio/09.mp3": "d420e5add25a7111",
+  "bilder/9/k9a.jpg": "9a80d9595c044349",
+  "bilder/9/k9b.jpg": "e260e8139023344b",
+  "bilder/9/u03.jpg": "1a1981e16a984eb1",
+  "bilder/9/u05.jpg": "91202d4803d60189"
  },
  "config": [
   {
@@ -417,6 +422,32 @@
     }
    },
    "id": "k8-v1"
+  },
+  {
+   "kapitel": {
+    "9": {
+     "titel": "In der Halbmondstra\u00dfe",
+     "bilder": [
+      {
+       "id": "u03",
+       "ab": 0
+      },
+      {
+       "id": "k9a",
+       "ab": 53
+      },
+      {
+       "id": "k9b",
+       "ab": 136
+      },
+      {
+       "id": "u05",
+       "ab": 268.7
+      }
+     ]
+    }
+   },
+   "id": "k9-v1"
   }
  ]
 }
