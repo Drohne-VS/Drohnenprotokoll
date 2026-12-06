@@ -239,6 +239,7 @@ audio{width:100%;margin-top:14px}
 
 <script>
 {
+window._rot=Math.floor(Math.random()*1000);
 const ORDER=[7,15,2,22,11,19,4,24,13,1,9,17,20,6,14,3,23,10,18,5,12,21,8,16];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -267,7 +268,7 @@ function render(){
  const T=todayParts(K.heute),base=K.jahr*1e4+1200;
  $('grid').innerHTML=ORDER.map(tag=>{
   const k=K.kapitel[tag-1],u=k.offen,isToday=K.heute===base+tag,o=seen[tag]&&u;
-  const fam=K.familie||[],ph=o&&fam.length?fam[(tag-1)%fam.length]:null;
+  const fam=K.familie||[],ph=o&&fam.length?fam[(tag-1+(window._rot||0))%fam.length]:null;
   const cls=['door',u?'':'locked',isToday?'today':'',o?'open':'',ph?'ph':'',tag===24?'big':''].join(' ');
   const s=isToday?'Heute!':(o?'gehört':'');
   return `<button class="${cls}"${ph?` style="background-image:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.35)),url(/familie/${encodeURIComponent(ph)}.jpg)"`:''} data-tag="${tag}" aria-label="Türchen ${tag}${u?'':' – noch verschlossen'}"><span class="inner"><span class="n">${tag}</span></span>${s?`<span class="s">${s}</span>`:''}</button>`;
@@ -300,7 +301,8 @@ function open(tag){
 }
 function slides(tag,pics,audio){
  const st=$('stage');let shown=-1,k=0;
- const els=pics.map(b=>{const src=b.id==='__cover'?'/foto.jpg':`/bilder/${tag}/${encodeURIComponent(b.id)}.jpg`;
+ const fam=(K.familie||[]).slice().sort(()=>Math.random()-.5);let fi=0;
+ const els=pics.map(b=>{const src=b.id==='__cover'?'/foto.jpg':(/^u\d+$/.test(b.id)&&fam.length)?`/familie/${encodeURIComponent(fam[fi++%fam.length])}.jpg`:`/bilder/${tag}/${encodeURIComponent(b.id)}.jpg`;
   const d=document.createElement('div');d.className='slide';
   const bg=new Image();bg.className='bg';bg.alt='';bg.src=src;const fg=new Image();fg.className='fg';fg.alt='';fg.src=src;
   d.append(bg,fg);st.appendChild(d);return d});
