@@ -67,7 +67,13 @@
   "bilder/10/k10b.jpg": "3d1d7f0ee70d7f7f",
   "bilder/10/k10c.jpg": "16e9cf2068f1bf84",
   "bilder/10/u07.jpg": "f903fdf48de46f80",
-  "bilder/10/u14.jpg": "77289c4a6eaa47c2"
+  "bilder/10/u14.jpg": "77289c4a6eaa47c2",
+  "audio/11.mp3": "d2647917783c85af",
+  "bilder/11/k11a.jpg": "d2b1776714424ce1",
+  "bilder/11/k11b.jpg": "276b144a3e01ee2c",
+  "bilder/11/k11c.jpg": "d5f23ec39327093a",
+  "bilder/11/u09.jpg": "dd6dd05161400762",
+  "bilder/11/u13.jpg": "730161d4886293e8"
  },
  "config": [
   {
@@ -484,6 +490,36 @@
     }
    },
    "id": "k10-v1"
+  },
+  {
+   "kapitel": {
+    "11": {
+     "titel": "Das Training der Flugtiere",
+     "bilder": [
+      {
+       "id": "u09",
+       "ab": 0
+      },
+      {
+       "id": "k11a",
+       "ab": 91
+      },
+      {
+       "id": "k11b",
+       "ab": 205
+      },
+      {
+       "id": "k11c",
+       "ab": 294
+      },
+      {
+       "id": "u13",
+       "ab": 309.8
+      }
+     ]
+    }
+   },
+   "id": "k11-v1"
   }
  ]
 }
