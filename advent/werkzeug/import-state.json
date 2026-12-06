@@ -73,7 +73,13 @@
   "bilder/11/k11b.jpg": "276b144a3e01ee2c",
   "bilder/11/k11c.jpg": "d5f23ec39327093a",
   "bilder/11/u09.jpg": "dd6dd05161400762",
-  "bilder/11/u13.jpg": "730161d4886293e8"
+  "bilder/11/u13.jpg": "730161d4886293e8",
+  "audio/12.mp3": "626899df3854b1da",
+  "bilder/12/k12a.jpg": "675e8ff7989d96d0",
+  "bilder/12/k12b.jpg": "28b2245f21223d9c",
+  "bilder/12/k12c.jpg": "f2ecf8d542c20748",
+  "bilder/12/u15.jpg": "52b6e9db93cdc77f",
+  "bilder/12/u04.jpg": "f1f102761016a2ed"
  },
  "config": [
   {
@@ -520,6 +526,36 @@
     }
    },
    "id": "k11-v1"
+  },
+  {
+   "kapitel": {
+    "12": {
+     "titel": "Fassadenkletterer und Kaminrutscher",
+     "bilder": [
+      {
+       "id": "u04",
+       "ab": 0
+      },
+      {
+       "id": "k12a",
+       "ab": 50
+      },
+      {
+       "id": "k12b",
+       "ab": 170
+      },
+      {
+       "id": "k12c",
+       "ab": 228
+      },
+      {
+       "id": "u15",
+       "ab": 354.0
+      }
+     ]
+    }
+   },
+   "id": "k12-v1"
   }
  ]
 }
