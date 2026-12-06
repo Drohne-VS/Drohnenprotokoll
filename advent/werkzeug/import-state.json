@@ -46,7 +46,12 @@
   "bilder/familie/f12.jpg": "83b9cb34c5b8fb59",
   "bilder/familie/f13.jpg": "730161d4886293e8",
   "bilder/familie/f14.jpg": "77289c4a6eaa47c2",
-  "bilder/familie/f15.jpg": "52b6e9db93cdc77f"
+  "bilder/familie/f15.jpg": "52b6e9db93cdc77f",
+  "audio/07.mp3": "1a4a0010ced53e4e",
+  "bilder/7/k7a.jpg": "e5b7821eaf6e3a48",
+  "bilder/7/k7b.jpg": "df27080200e0d032",
+  "bilder/7/u01.jpg": "a00757851d7a770f",
+  "bilder/7/u10.jpg": "2b04684354da36d1"
  },
  "config": [
   {
@@ -355,6 +360,32 @@
   {
    "unterschrift": "Mama-B\u00f6rgl & Papa-Griesl",
    "id": "unterschrift-v1"
+  },
+  {
+   "kapitel": {
+    "7": {
+     "titel": "In der Goldenen Gans",
+     "bilder": [
+      {
+       "id": "u01",
+       "ab": 0
+      },
+      {
+       "id": "k7a",
+       "ab": 127
+      },
+      {
+       "id": "k7b",
+       "ab": 360
+      },
+      {
+       "id": "u10",
+       "ab": 385.6
+      }
+     ]
+    }
+   },
+   "id": "k7-v1"
   }
  ]
 }
