@@ -51,7 +51,12 @@
   "bilder/7/k7a.jpg": "e5b7821eaf6e3a48",
   "bilder/7/k7b.jpg": "df27080200e0d032",
   "bilder/7/u01.jpg": "a00757851d7a770f",
-  "bilder/7/u10.jpg": "2b04684354da36d1"
+  "bilder/7/u10.jpg": "2b04684354da36d1",
+  "audio/08.mp3": "410bd60aa837472b",
+  "bilder/8/k8a.jpg": "72883555a76a2dd1",
+  "bilder/8/k8b.jpg": "6108cea49cfdbe17",
+  "bilder/8/u06.jpg": "8ab46ae08d7409a2",
+  "bilder/8/u08.jpg": "d15e38539457c2ee"
  },
  "config": [
   {
@@ -386,6 +391,32 @@
     }
    },
    "id": "k7-v1"
+  },
+  {
+   "kapitel": {
+    "8": {
+     "titel": "Wo die Post abgeht",
+     "bilder": [
+      {
+       "id": "u06",
+       "ab": 0
+      },
+      {
+       "id": "k8a",
+       "ab": 49
+      },
+      {
+       "id": "k8b",
+       "ab": 105
+      },
+      {
+       "id": "u08",
+       "ab": 271.9
+      }
+     ]
+    }
+   },
+   "id": "k8-v1"
   }
  ]
 }

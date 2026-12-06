@@ -167,6 +167,13 @@ def hammer(count=3):
         out[i:i + len(tt)] += s
     return out / np.abs(out).max() * .25
 
+def busy(n=3):
+    out = np.zeros(int(SR * (n * .96)))
+    for k in range(n):
+        i = int(k * .96 * SR); tt = np.arange(int(SR * .48)) / SR
+        out[i:i + len(tt)] += np.sin(2 * np.pi * 425 * tt) * np.minimum(1, np.minimum(tt / .01, (.48 - tt) / .01))
+    return bp(out, 300, 3400) * .08
+
 def whoosh(dur=2.8, f_start=2600, f_end=180):
     n = int(SR * dur); t = np.arange(n) / SR; x = rng.standard_normal(n); out = np.zeros(n)
     blk = 1024; zi = None
@@ -236,6 +243,7 @@ for t in cues.get('doorbell', []):
     sfx.add(sleigh_shake(.6), V + t, pan=.3, gain=1.2); sfx.add(sleigh_shake(.4), V + t + .35, pan=.3, gain=.8)
 for t in cues.get('growl', []): sfx.add(growl(), V + t, pan=0, gain=1.6)
 for t in cues.get('hammer', []): sfx.add(hammer(), V + t, pan=-.3, gain=1.2)
+for t in cues.get('busy', []): sfx.add(busy(), V + t, pan=.2, gain=1.0)
 for t in cues.get('knock', []): sfx.add(knock(), V + t, pan=.1, gain=1.6)
 for t in cues.get('whoosh', []): sfx.add(whoosh(), V + t, gain=2.5)
 
