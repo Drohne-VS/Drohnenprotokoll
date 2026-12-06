@@ -101,7 +101,16 @@
   "bilder/11/u17.jpg": "8e3071407d52000e",
   "bilder/11/u23.jpg": "008254e6a9529053",
   "bilder/12/u26.jpg": "1693dac9f0e1f59a",
-  "bilder/12/u25.jpg": "c3f79d2ee2b287d7"
+  "bilder/12/u25.jpg": "c3f79d2ee2b287d7",
+  "bilder/familie/f29.jpg": "ca4afadf2f801763",
+  "bilder/familie/f30.jpg": "902e4bf748106f22",
+  "bilder/familie/f31.jpg": "a81577a1f6388368",
+  "bilder/familie/f32.jpg": "c3e8b5348f86b218",
+  "bilder/familie/f33.jpg": "aa227c2363529795",
+  "bilder/familie/f34.jpg": "1d18e151ed1af681",
+  "bilder/familie/f35.jpg": "7c4b84758db1b1bb",
+  "bilder/familie/f36.jpg": "278f771213b85bbf",
+  "bilder/familie/f37.jpg": "fcff211fdcb7066d"
  },
  "config": [
   {
@@ -748,6 +757,48 @@
     "f28"
    ],
    "id": "familie-v2"
+  },
+  {
+   "familie": [
+    "f01",
+    "f02",
+    "f03",
+    "f04",
+    "f05",
+    "f06",
+    "f07",
+    "f08",
+    "f09",
+    "f10",
+    "f11",
+    "f12",
+    "f13",
+    "f14",
+    "f15",
+    "f16",
+    "f17",
+    "f18",
+    "f19",
+    "f20",
+    "f21",
+    "f22",
+    "f23",
+    "f24",
+    "f25",
+    "f26",
+    "f27",
+    "f28",
+    "f29",
+    "f30",
+    "f31",
+    "f32",
+    "f33",
+    "f34",
+    "f35",
+    "f36",
+    "f37"
+   ],
+   "id": "familie-v3"
   }
  ]
 }
