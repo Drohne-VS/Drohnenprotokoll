@@ -110,7 +110,10 @@
   "bilder/familie/f34.jpg": "1d18e151ed1af681",
   "bilder/familie/f35.jpg": "7c4b84758db1b1bb",
   "bilder/familie/f36.jpg": "278f771213b85bbf",
-  "bilder/familie/f37.jpg": "fcff211fdcb7066d"
+  "bilder/familie/f37.jpg": "fcff211fdcb7066d",
+  "audio/13.mp3": "134dcf50ea78cd15",
+  "bilder/13/k13a.jpg": "8a37072ffc246ba8",
+  "bilder/13/k13b.jpg": "e4001dafc87bbea2"
  },
  "config": [
   {
@@ -799,6 +802,32 @@
     "f37"
    ],
    "id": "familie-v3"
+  },
+  {
+   "kapitel": {
+    "13": {
+     "titel": "Rufus lernt eine Menge dazu",
+     "bilder": [
+      {
+       "id": "u00",
+       "ab": 0
+      },
+      {
+       "id": "k13a",
+       "ab": 131
+      },
+      {
+       "id": "k13b",
+       "ab": 157
+      },
+      {
+       "id": "u99",
+       "ab": 243.5
+      }
+     ]
+    }
+   },
+   "id": "k13-v1"
   }
  ]
 }
