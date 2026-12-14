@@ -127,7 +127,12 @@
   "bilder/16/k16c.jpg": "b9ee1def874d6da2",
   "audio/17.mp3": "4439eb00de4e0030",
   "bilder/17/k17a.jpg": "6ee4d9076b4b86cd",
-  "bilder/17/k17b.jpg": "a61ef7095abb4fd4"
+  "bilder/17/k17b.jpg": "a61ef7095abb4fd4",
+  "audio/18.mp3": "77020292f3090488",
+  "bilder/18/k18a.jpg": "138783c82e6c275e",
+  "bilder/18/k18b.jpg": "88ace7169567d43d",
+  "bilder/18/k18c.jpg": "1922722242a1cf76",
+  "bilder/18/k18d.jpg": "be4068b37fa2f9cf"
  },
  "config": [
   {
@@ -954,6 +959,40 @@
     }
    },
    "id": "k17-v1"
+  },
+  {
+   "kapitel": {
+    "18": {
+     "titel": "In der Musikschule",
+     "bilder": [
+      {
+       "id": "u00",
+       "ab": 0
+      },
+      {
+       "id": "k18a",
+       "ab": 191
+      },
+      {
+       "id": "k18b",
+       "ab": 233
+      },
+      {
+       "id": "k18c",
+       "ab": 370
+      },
+      {
+       "id": "k18d",
+       "ab": 439
+      },
+      {
+       "id": "u99",
+       "ab": 511.9
+      }
+     ]
+    }
+   },
+   "id": "k18-v1"
   }
  ]
 }
