@@ -124,7 +124,10 @@
   "audio/16.mp3": "001d0e1135eefd5d",
   "bilder/16/k16a.jpg": "5cfbee92742c9762",
   "bilder/16/k16b.jpg": "49ad1b8ca91207d8",
-  "bilder/16/k16c.jpg": "b9ee1def874d6da2"
+  "bilder/16/k16c.jpg": "b9ee1def874d6da2",
+  "audio/17.mp3": "4439eb00de4e0030",
+  "bilder/17/k17a.jpg": "6ee4d9076b4b86cd",
+  "bilder/17/k17b.jpg": "a61ef7095abb4fd4"
  },
  "config": [
   {
@@ -925,6 +928,32 @@
     }
    },
    "id": "k16-v1"
+  },
+  {
+   "kapitel": {
+    "17": {
+     "titel": "In der Holzwurmgasse",
+     "bilder": [
+      {
+       "id": "u00",
+       "ab": 0
+      },
+      {
+       "id": "k17a",
+       "ab": 35
+      },
+      {
+       "id": "k17b",
+       "ab": 188
+      },
+      {
+       "id": "u99",
+       "ab": 271.9
+      }
+     ]
+    }
+   },
+   "id": "k17-v1"
   }
  ]
 }
