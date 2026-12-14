@@ -132,7 +132,11 @@
   "bilder/18/k18a.jpg": "138783c82e6c275e",
   "bilder/18/k18b.jpg": "88ace7169567d43d",
   "bilder/18/k18c.jpg": "1922722242a1cf76",
-  "bilder/18/k18d.jpg": "be4068b37fa2f9cf"
+  "bilder/18/k18d.jpg": "be4068b37fa2f9cf",
+  "audio/19.mp3": "99794c7c0d877cc4",
+  "bilder/19/k19a.jpg": "bc78daad4c2732db",
+  "bilder/19/k19b.jpg": "53ef7dec1b1163ae",
+  "bilder/19/k19c.jpg": "67b0268901f69f7d"
  },
  "config": [
   {
@@ -993,6 +997,36 @@
     }
    },
    "id": "k18-v1"
+  },
+  {
+   "kapitel": {
+    "19": {
+     "titel": "Im Rathaus",
+     "bilder": [
+      {
+       "id": "u00",
+       "ab": 0
+      },
+      {
+       "id": "k19a",
+       "ab": 21
+      },
+      {
+       "id": "k19b",
+       "ab": 287
+      },
+      {
+       "id": "k19c",
+       "ab": 399
+      },
+      {
+       "id": "u99",
+       "ab": 451.9
+      }
+     ]
+    }
+   },
+   "id": "k19-v1"
   }
  ]
 }
