@@ -117,7 +117,10 @@
   "audio/14.mp3": "33c1e1ea068456bb",
   "bilder/14/k14a.jpg": "aab7c4f310052d98",
   "bilder/14/k14b.jpg": "954d71da45a82411",
-  "bilder/14/k14c.jpg": "416519c8cb7a1b01"
+  "bilder/14/k14c.jpg": "416519c8cb7a1b01",
+  "audio/15.mp3": "931176ccbb941d08",
+  "bilder/15/k15a.jpg": "132884721eadc0e7",
+  "bilder/15/k15b.jpg": "ffa17e2214aba9f8"
  },
  "config": [
   {
@@ -862,6 +865,32 @@
     }
    },
    "id": "k14-v1"
+  },
+  {
+   "kapitel": {
+    "15": {
+     "titel": "In der Stempelgasse",
+     "bilder": [
+      {
+       "id": "u00",
+       "ab": 0
+      },
+      {
+       "id": "k15a",
+       "ab": 255
+      },
+      {
+       "id": "k15b",
+       "ab": 385
+      },
+      {
+       "id": "u99",
+       "ab": 420.3
+      }
+     ]
+    }
+   },
+   "id": "k15-v1"
   }
  ]
 }
