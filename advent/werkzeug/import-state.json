@@ -120,7 +120,11 @@
   "bilder/14/k14c.jpg": "416519c8cb7a1b01",
   "audio/15.mp3": "931176ccbb941d08",
   "bilder/15/k15a.jpg": "132884721eadc0e7",
-  "bilder/15/k15b.jpg": "ffa17e2214aba9f8"
+  "bilder/15/k15b.jpg": "ffa17e2214aba9f8",
+  "audio/16.mp3": "001d0e1135eefd5d",
+  "bilder/16/k16a.jpg": "5cfbee92742c9762",
+  "bilder/16/k16b.jpg": "49ad1b8ca91207d8",
+  "bilder/16/k16c.jpg": "b9ee1def874d6da2"
  },
  "config": [
   {
@@ -891,6 +895,36 @@
     }
    },
    "id": "k15-v1"
+  },
+  {
+   "kapitel": {
+    "16": {
+     "titel": "Chip, der Computerwichtel",
+     "bilder": [
+      {
+       "id": "u00",
+       "ab": 0
+      },
+      {
+       "id": "k16a",
+       "ab": 21
+      },
+      {
+       "id": "k16c",
+       "ab": 131
+      },
+      {
+       "id": "k16b",
+       "ab": 305
+      },
+      {
+       "id": "u99",
+       "ab": 398.2
+      }
+     ]
+    }
+   },
+   "id": "k16-v1"
   }
  ]
 }
