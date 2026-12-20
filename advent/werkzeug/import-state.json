@@ -146,7 +146,11 @@
   "audio/22.mp3": "566e36d7ebd949ec",
   "bilder/22/k22a.jpg": "6818d7e55ed4fa85",
   "bilder/22/k22b.jpg": "1b53938dc486a5f4",
-  "bilder/22/k22c.jpg": "a6f9aa3d03f75d75"
+  "bilder/22/k22c.jpg": "a6f9aa3d03f75d75",
+  "audio/23.mp3": "12c797af7d805268",
+  "bilder/23/k23a.jpg": "6a1a164e807b562b",
+  "bilder/23/k23b.jpg": "2019418924b10d43",
+  "bilder/23/k23c.jpg": "1bec4e721d84affc"
  },
  "config": [
   {
@@ -1119,6 +1123,36 @@
     }
    },
    "id": "k22-v1"
+  },
+  {
+   "kapitel": {
+    "23": {
+     "titel": "R\u00fcckflug",
+     "bilder": [
+      {
+       "id": "u00",
+       "ab": 0
+      },
+      {
+       "id": "k23c",
+       "ab": 54
+      },
+      {
+       "id": "k23b",
+       "ab": 73
+      },
+      {
+       "id": "k23a",
+       "ab": 163
+      },
+      {
+       "id": "u99",
+       "ab": 189.8
+      }
+     ]
+    }
+   },
+   "id": "k23-v1"
   }
  ]
 }
