@@ -136,7 +136,10 @@
   "audio/19.mp3": "99794c7c0d877cc4",
   "bilder/19/k19a.jpg": "bc78daad4c2732db",
   "bilder/19/k19b.jpg": "53ef7dec1b1163ae",
-  "bilder/19/k19c.jpg": "67b0268901f69f7d"
+  "bilder/19/k19c.jpg": "67b0268901f69f7d",
+  "audio/20.mp3": "73aac37e13371efc",
+  "bilder/20/k20a.jpg": "79a21c0b614587d8",
+  "bilder/20/k20b.jpg": "e23c5e5edff4dc12"
  },
  "config": [
   {
@@ -1027,6 +1030,32 @@
     }
    },
    "id": "k19-v1"
+  },
+  {
+   "kapitel": {
+    "20": {
+     "titel": "Endspurt",
+     "bilder": [
+      {
+       "id": "u00",
+       "ab": 0
+      },
+      {
+       "id": "k20b",
+       "ab": 92
+      },
+      {
+       "id": "k20a",
+       "ab": 109
+      },
+      {
+       "id": "u99",
+       "ab": 177.1
+      }
+     ]
+    }
+   },
+   "id": "k20-v1"
   }
  ]
 }
