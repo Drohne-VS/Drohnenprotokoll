@@ -150,7 +150,11 @@
   "audio/23.mp3": "12c797af7d805268",
   "bilder/23/k23a.jpg": "6a1a164e807b562b",
   "bilder/23/k23b.jpg": "2019418924b10d43",
-  "bilder/23/k23c.jpg": "1bec4e721d84affc"
+  "bilder/23/k23c.jpg": "1bec4e721d84affc",
+  "audio/24.mp3": "c229883fe5b1bc64",
+  "bilder/24/k24a.jpg": "d7d6e3d1c794c110",
+  "bilder/24/k24b.jpg": "84d1c4e2eb6c0a1c",
+  "bilder/24/k24c.jpg": "00f7ebf812aaa90c"
  },
  "config": [
   {
@@ -1153,6 +1157,36 @@
     }
    },
    "id": "k23-v1"
+  },
+  {
+   "kapitel": {
+    "24": {
+     "titel": "Gute Reise, Rufus Luft",
+     "bilder": [
+      {
+       "id": "u00",
+       "ab": 0
+      },
+      {
+       "id": "k24a",
+       "ab": 4
+      },
+      {
+       "id": "k24b",
+       "ab": 19
+      },
+      {
+       "id": "k24c",
+       "ab": 35
+      },
+      {
+       "id": "u99",
+       "ab": 91.9
+      }
+     ]
+    }
+   },
+   "id": "k24-v1"
   }
  ]
 }
