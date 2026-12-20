@@ -142,7 +142,11 @@
   "bilder/20/k20b.jpg": "e23c5e5edff4dc12",
   "audio/21.mp3": "61c33a89c7360fd5",
   "bilder/21/k21a.jpg": "cc389f35018dd3ca",
-  "bilder/21/k21b.jpg": "ebeb5318731a0448"
+  "bilder/21/k21b.jpg": "ebeb5318731a0448",
+  "audio/22.mp3": "566e36d7ebd949ec",
+  "bilder/22/k22a.jpg": "6818d7e55ed4fa85",
+  "bilder/22/k22b.jpg": "1b53938dc486a5f4",
+  "bilder/22/k22c.jpg": "a6f9aa3d03f75d75"
  },
  "config": [
   {
@@ -1085,6 +1089,36 @@
     }
    },
    "id": "k21-v1"
+  },
+  {
+   "kapitel": {
+    "22": {
+     "titel": "Der Sturm",
+     "bilder": [
+      {
+       "id": "u00",
+       "ab": 0
+      },
+      {
+       "id": "k22a",
+       "ab": 112
+      },
+      {
+       "id": "k22b",
+       "ab": 178
+      },
+      {
+       "id": "k22c",
+       "ab": 246
+      },
+      {
+       "id": "u99",
+       "ab": 388.7
+      }
+     ]
+    }
+   },
+   "id": "k22-v1"
   }
  ]
 }
