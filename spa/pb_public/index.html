@@ -128,7 +128,7 @@ const TASKS = [
   {k:'filter', name:'Filter tauschen & reinigen',         days:14,  start:7,  note:'Sauberen Filter einsetzen, den alten mit Filterbrause und Filterreiniger säubern. Alle 1–2 Wochen, nach Neubefüllung 1–2× pro Woche.'},
   {k:'soft',   name:'SoftWater (monatlich)',              days:30,  note:'50 ml je 1.000 l, beim Nachfüllen anteilig.'},
   {k:'cover',  name:'Abdeckung reinigen / prüfen',        days:30,  note:'Unterseite auf muffigen Geruch prüfen.'},
-  {k:'germ',   name:'Keimtest (Eintauchnährboden)',        days:30,  note:'Zur Sicherheit 1× im Monat: Nährboden ins Wasser tauchen, 48 Std. bei Zimmertemperatur liegen lassen, Kolonien mit der Vergleichskarte ablesen und unter „Messen“ eintragen.'},
+  {k:'germ',   name:'Keimtest (Eintauchnährboden)',        days:30,  note:'Zur Sicherheit 1× im Monat: unter „Messen → Keimtest“ starten. Die App erinnert ans Ablesen (Bakterien nach 2, Hefen/Pilze nach 4 Tagen).'},
   {k:'change', name:'Wasserwechsel + Grundreinigung',     days:182, note:'Idealerweise alle 6, spätestens alle 12 Monate. Vorher Grundreinigung mit SystemFlush, danach Neubefüllung starten.'},
 ];
 
@@ -170,7 +170,7 @@ function defaultPool(type){
       phPlusGper01: 10,
       phMin:6.8, phMax:7.8, phCrit:8.0, phCritLow:6.5,
       usMin:0.3, usMax:5,
-      taMin:80, taMax:120, taPlusGper10:17, ureaMax:1.0, germDays:30,
+      taMin:80, taMax:120, taPlusGper10:17, ureaMax:1.0, germDays:30, germReadB:2, germReadF:4,
       hardMax:12,
       intervals: Object.fromEntries(TASKS.map(t=>[t.k,t.days])),
     },
@@ -336,6 +336,7 @@ function migrate(s){
     const q=s.pools[k];
     if (!q.filters) q.filters=d.filters;
     if (!q.germs) q.germs=[];
+    if (k==='whirlpool' && !q.gv1){ q.gv1=1; if(!q.germRun && !(q.germs||[]).some(g=>g.at>='2026-12-24')) q.germRun={start:'2026-12-24T10:45:00.000Z', product:'Stricker Dip Slides Kombi', by:''}; }
     if (!q.trackStart) q.trackStart=new Date().toISOString();
     if (k==='whirlpool' && q.filters?.length===3 && !q.fv3){ q.fv3=1; const [f1,f2,f3]=q.filters, nowI=new Date().toISOString();
       f1.status='spare'; if(!f1.lastClean){ f1.lastClean=nowI; f1.cleanings=Math.max(1,f1.cleanings||0); } f1.inAt=null;
@@ -363,7 +364,7 @@ function mergeState(srv, loc){
     n.deletedDoses = [...new Set([...(n.deletedDoses||[]),...(o.deletedDoses||[])])].slice(-300);
     n.doses = uni(n.doses,o.doses,x=>x.at+'|'+x.what).filter(x=>!n.deletedDoses.includes(x.at+'|'+x.what)).slice(-400);
     n.baths = uni(n.baths,o.baths,x=>x.at).filter(x=>!n.deletedDoses.includes('bath|'+x.at)).slice(-300);
-    { const m=new Map(); [...(o.germs||[]),...(n.germs||[])].forEach(g=>m.set(g.at+'|'+g.level,g)); n.germs=[...m.values()].sort((a,b)=>a.at<b.at?-1:1).slice(-100); }
+    { const m=new Map(); [...(o.germs||[]),...(n.germs||[])].forEach(g=>m.set(g.at,g)); n.germs=[...m.values()].sort((a,b)=>a.at<b.at?-1:1).slice(-100); }
     n.deleted = [...new Set([...(n.deleted||[]),...(o.deleted||[])])].slice(-200);
     n.log = n.log.filter(x=>!n.deleted.includes(x.id)).slice(-400);
     for (const t of Object.keys(o.tasks||{})) if (!n.tasks[t] || o.tasks[t]>n.tasks[t]) n.tasks[t]=o.tasks[t];
@@ -520,11 +521,15 @@ function banners(){
 function homeTodo(p){
   // alles Anstehende als einheitliche Liste: {when(Tage), s, title, sub, btn}
   const L=[];
-  getTasks(p).forEach(t=>{ const st=taskState(p,t);
+  getTasks(p).filter(t=>!(t.k==='germ'&&p.germRun)).forEach(t=>{ const st=taskState(p,t);
     const g = gapUntil(p,t.k);
     if (g && st.due<=0){ L.push({when:0, s:'ok', title:t.name, sub:`Abstand zum ${t.k==='us'?'Basic':'UltraShock'}: frühestens ab <b>${new Date(g).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr</b>`, label:'später heute', btn:''}); return; }
     L.push({when:st.due, s:st.s, title:t.name, sub:dueHint(p,t.k).replace(/^<br>/,''), label:st.label,
       btn: t.k==='ph'?`<button class="btn sm" data-view="wizard">Messen</button>` : t.k==='filter'&&isBS(p)?`<button class="btn sm sec" data-done="filter">Tauschen</button>` : t.k==='germ'?`<button class="btn sm sec" data-view="measure">Eintragen</button>` : `<button class="btn sm sec" data-done="${t.k}">Erledigt</button>`}); });
+  if (p.germRun){ const st=new Date(p.germRun.start).getTime(), rb=st+p.cfg.germReadB*DAY, rf=st+p.cfg.germReadF*DAY, have=p.germs.find(g=>g.at===p.germRun.start);
+    const dd=t=>Math.floor((startOfDay(t)-startOfDay(Date.now()))/DAY);
+    if (!have) L.push({when:dd(rb), s:dd(rb)<=0?'warn':'ok', title:'Keimtest ablesen: Bakterien', sub:'gelbe Seite mit der Tafel vergleichen', label:dd(rb)<=0?'heute':`${wday(rb)} ${dshort(rb)}`, btn:dd(rb)<=0?`<button class="btn sm sec" data-view="measure">Eintragen</button>`:''});
+    L.push({when:dd(rf), s:dd(rf)<=0?'warn':'ok', title:'Keimtest ablesen: Hefen/Pilze', sub:'rosa Seite mit der Tafel vergleichen', label:dd(rf)<=0?'heute':`${wday(rf)} ${dshort(rf)}`, btn:dd(rf)<=0?`<button class="btn sm sec" data-view="measure">Eintragen</button>`:''}); }
   (p.filters||[]).forEach(f=>{
     if (f.status==='dirty') L.push({when:0, s:'warn', title:`Filter ${f.n} chemisch reinigen`, sub:'mit FilterClean, danach trocknen lassen', label:'heute', btn:`<button class="btn sm sec" data-fclean="${f.n}">Gereinigt</button>`});
     else if (f.status==='drying') L.push(dryDone(f)
@@ -630,7 +635,39 @@ function whoBanner(){
   return `<div class="banner"><b>Wer benutzt dieses Gerät?</b> Dann sieht man im Protokoll, wer gemessen oder dosiert hat.
    <div class="row" style="margin-top:8px"><input id="whoIn" placeholder="Vorname"><button class="btn" id="whoBtn">Speichern</button></div></div>`;
 }
-const GERM=[['unter 10² (kaum Keime)','ok'],['ca. 10³','ok'],['ca. 10⁴ (erhöht)','warn'],['10⁵ und mehr (hoch)','crit']];
+const GERM=[['unter 10² (kaum Keime)','ok'],['ca. 10³','ok'],['ca. 10⁴ (erhöht)','warn'],['10⁵ und mehr (hoch)','crit']]; // alt
+const SUP=['⁰','¹','²','³','⁴','⁵','⁶','⁷'];
+const BACT=[2,3,4,5,6,7].map(e=>({e, l:`10${SUP[e]} KBE/ml${e<=2?' (sehr wenig)':e>=7?' (sehr viel)':''}`, s:e<=3?'ok':e<=5?'warn':'crit', t:e<=3?'schwach – gut':e<=5?'mäßig – beobachten':'stark – handeln'}));
+const FUNGI=[['keine','ok'],['+ (wenig)','warn'],['++ (mittel)','warn'],['+++ (viel)','crit']];
+function germBact(g){ return g.bact!=null ? g.bact : [2,3,4,5][g.level??0]; }
+function germRes(g){ const b=BACT.find(x=>x.e===germBact(g))||BACT[0]; const f=g.fungi!=null?FUNGI[g.fungi]:null;
+  const s=worst([b.s, f?f[1]:'']); return {txt:`Bakterien ${b.l.split(' (')[0]}${f?` · Hefen/Pilze ${f[0].split(' ')[0]}`:''}`, s, b, f}; }
+function germCard(p, now){
+  const c=p.cfg, r=p.germRun, d0=now.toISOString().slice(0,16);
+  if (!r) return `<div class="card"><h2>Keimtest (Dip-Slide)</h2>
+   <p class="small" style="margin-top:0">Passt für jeden Eintauchnährboden mit Vergleichstafel in KBE/ml. Gut ist ein Test mit zwei Seiten: Bakterien und Hefen/Pilze.</p>
+   <ol class="small" style="padding-left:18px;margin:0 0 8px"><li>Röhrchen erst direkt vorher öffnen, Nährboden nicht berühren.</li>
+    <li>Ca. 10 Sekunden ins Whirlpoolwasser tauchen, abtropfen lassen, zurück ins Röhrchen, zuschrauben.</li>
+    <li>Mit Datum beschriften und <b>im Haus</b> bei Zimmertemperatur (ca. 20–30 °C), dunkel und aufrecht lagern – nicht in den Whirlpool legen (zu warm und feucht).</li></ol>
+   <form id="gstart"><label>Eingetaucht am</label><input type="datetime-local" name="at" value="${d0}">
+   <label>Welcher Test? <span class="small">(optional)</span></label><input name="product" placeholder="z. B. Stricker Dip Slides Kombi">
+   <button class="btn full sec">Test gestartet</button></form>
+   <details class="small" style="margin-top:8px"><summary>Ergebnis ohne Start direkt eintragen</summary>${germResultForm(d0.slice(0,10))}</details></div>`;
+  const rb=new Date(r.start).getTime()+c.germReadB*DAY, rf=new Date(r.start).getTime()+c.germReadF*DAY;
+  return `<div class="card"><h2>Keimtest läuft</h2><p class="small" style="margin-top:0">Eingetaucht ${dtstr(r.start)}${r.product?` · ${esc(r.product)}`:''}</p>
+   <table><tr><td><b>Bakterien</b> (meist gelbe Seite)</td><td>ablesen ab <b>${wday(rb)} ${dshort(rb)}</b></td></tr>
+   <tr><td><b>Hefen/Pilze</b> (meist rosa Seite)</td><td>ablesen ab <b>${wday(rf)} ${dshort(rf)}</b></td></tr></table>
+   <p class="small">Mit der Vergleichstafel der Packung vergleichen – es zählt die <b>Anzahl</b> der Pünktchen, nicht die Größe. Nicht zu lange warten, sonst wachsen die Kolonien zusammen.</p>
+   ${germResultForm(null, p.germs.find(g=>g.at===r.start))}
+   <button class="btn full ghost" id="gcancel" type="button">Test abbrechen (verworfen)</button></div>`;
+}
+function germResultForm(dateVal, have){
+  return `<form id="gform">${have?`<p class="small" style="margin:0"><b>✓ Bakterien schon eingetragen:</b> ${BACT.find(b=>b.e===germBact(have)).l} – jetzt noch Hefen/Pilze.</p>`:''}
+   <label>Bakterien (Kolonien je ml)</label><select name="bact">${BACT.map(b=>`<option value="${b.e}" ${have&&germBact(have)===b.e?'selected':''}>${b.l}</option>`).join('')}</select>
+   <label>Hefen/Pilze</label><select name="fungi"><option value="">noch nicht abgelesen / nicht auf dem Test</option>${FUNGI.map((f,i)=>`<option value="${i}">${f[0]}</option>`).join('')}</select>
+   ${dateVal?`<label>Getestet am</label><input type="date" name="at" value="${dateVal}">`:''}
+   <button class="btn full">Ergebnis speichern</button></form>`;
+}
 function hygieneCard(p){
   if (!isBS(p)) return '';
   const now=Date.now(), items=[];
@@ -643,7 +680,8 @@ function hygieneCard(p){
   const lastU = [...p.log].reverse().find(m=>m.urea!=null);
   if (lastU){ const s=lastU.urea>p.cfg.ureaMax*2?'crit':lastU.urea>p.cfg.ureaMax?'warn':'ok'; items.push({l:'Harnstoff', v:fmt(lastU.urea,2)+' mg/l', s, t:'Eintrag durch Badende', at:lastU.at}); }
   const lastG = p.germs[p.germs.length-1];
-  if (lastG){ const old=(now-new Date(lastG.at))/DAY>p.cfg.germDays*2; items.push({l:'Keimtest', v:GERM[lastG.level][0], s:old?'warn':GERM[lastG.level][1], t:old?'veraltet – neu testen':'', at:lastG.at}); }
+  if (p.germRun) items.push({l:'Keimtest', v:'läuft', s:'', t:`eingetaucht ${dstr(p.germRun.start)}`});
+  else if (lastG){ const r=germRes(lastG), old=(now-new Date(lastG.at))/DAY>p.cfg.germDays*2; items.push({l:'Keimtest', v:r.txt, s:old?'warn':r.s, t:old?'veraltet – neu testen':r.b.t, at:lastG.at}); }
   else items.push({l:'Keimtest', v:'–', s:'', t:'noch keiner gemacht'});
   if (p.filledAt){ const age=Math.floor((now-new Date(p.filledAt))/DAY); items.push({l:'Wasseralter', v:`${age} Tage`, s:age>365?'crit':age>182?'warn':'ok', t:age>182?'Wasserwechsel fällig':''}); }
   const wk=p.baths.filter(b=>now-new Date(b.at)<7*DAY).reduce((a,b)=>a+b.persons,0);
@@ -695,10 +733,7 @@ function vMeasure(){
     <button class="btn full" type="submit">Speichern &amp; bewerten</button>
   </form></div>
   <div id="evalOut"></div>
-  <div class="card"><h2>Keimtest eintragen</h2><p class="small" style="margin-top:0">Eintauchnährboden (Dip-Slide) nach 48 Std. mit der Vergleichskarte ablesen.</p>
-  <form id="gform"><label>Ergebnis (Kolonien je ml)</label><select name="level">${GERM.map((g,i)=>`<option value="${i}">${g[0]}</option>`).join('')}</select>
-  <label>Getestet am</label><input type="date" name="at" value="${now.toISOString().slice(0,10)}">
-  <button class="btn full sec">Keimtest speichern</button></form></div>
+  ${germCard(P(), now)}
   <div class="card"><h2>Zugabe nachtragen</h2><p class="small" style="margin-top:0">Für Mittel, die schon eingefüllt wurden – auch mit früherem Datum.</p>
   <form id="dform"><div class="row"><div><label>Mittel</label><select name="what">${['UltraShock','Basic','SoftWater','pH-Minus','pH-Plus','Filterreiniger','Sonstiges'].map(x=>`<option>${x}</option>`).join('')}</select></div>
   <div><label>Menge</label><input name="amount" placeholder="z. B. 50 ml"></div></div>
@@ -785,7 +820,7 @@ function vTasks(){
 
 function vHistory(){
   const p=P(), L=[...p.log].reverse();
-  const germsHtml = p.germs.length?`<div class="card"><h2>Keimtests</h2><table>${[...p.germs].reverse().map(g=>`<tr><td>${dstr(g.at)}</td><td class="c-${GERM[g.level][1]}">${GERM[g.level][0]}</td><td class="small">${esc(g.by||'')}</td></tr>`).join('')}</table></div>`:'';
+  const germsHtml = p.germs.length?`<div class="card"><h2>Keimtests</h2><table>${[...p.germs].reverse().map(g=>`<tr><td>${dstr(g.at)}</td><td class="c-${germRes(g).s}">${germRes(g).txt}</td><td class="small">${esc(g.product||'')} ${esc(g.by||'')}</td></tr>`).join('')}</table></div>`:'';
   const proto = p.doses.length?`<div class="card"><h2>Protokoll</h2><table>${[...p.doses].reverse().slice(0,80).map(d=>`<tr><td>${dtstr(d.at)}</td><td>${esc(d.what)}</td><td>${esc(d.amount)}</td><td class="small">${esc(d.by||'')}</td><td style="white-space:nowrap">${d.amount?`<button class="btn sm ghost" data-dedit="${esc(d.at+'|'+d.what)}">✎</button>`:''}${isAdmin()?`<button class="btn sm ghost" data-ddel="${esc(d.at+'|'+d.what)}">✕</button>`:''}</td></tr>`).join('')}</table></div>`:'';
   if (!L.length) return `<div class="card"><p class="small">Noch keine Messungen.</p></div>${germsHtml}${proto}`;
   const cell=(v,s,d)=>`<td class="c-${s||''}">${v==null?'–':fmt(v,d)}</td>`;
@@ -847,6 +882,7 @@ function vSettings(){
    <label>Alka-Plus: g je +10 mg/l je 1.000 l</label>${num('taPlusGper10',c.taPlusGper10)}
    <div class="row"><div><label>Alkalinität min</label>${num('taMin',c.taMin)}</div><div><label>Alkalinität max</label>${num('taMax',c.taMax)}</div></div>
    <div class="row"><div><label>Harnstoff Richtwert (mg/l)</label>${num('ureaMax',c.ureaMax)}</div><div><label>Keimtest alle (Tage)</label>${num('germDays',c.germDays,'1')}</div></div>
+   <div class="row"><div><label>Keimtest: Bakterien ablesen nach (Tagen)</label>${num('germReadB',c.germReadB,'1')}</div><div><label>Hefen/Pilze ablesen nach (Tagen)</label>${num('germReadF',c.germReadF,'1')}</div></div>
    <label>Wasserhärte „hart“ ab (°dH)</label>${num('hardMax',c.hardMax)}
    <h3>Filter</h3>
    <div class="row"><div><label>Lebensdauer (Monate)</label>${num('filterLifeMonths',c.filterLifeMonths,'1')}</div><div><label>Max. Reinigungen</label>${num('filterMaxClean',c.filterMaxClean,'1')}</div></div>
@@ -1112,8 +1148,17 @@ const after = {
     });
   },
   measureExtra(){
-    const g=document.getElementById('gform'); if(g) g.addEventListener('submit',e=>{ e.preventDefault(); const d=Object.fromEntries(new FormData(g)); const p=P(); const at=new Date((d.at||new Date().toISOString().slice(0,10))+'T12:00').toISOString();
-      p.germs.push({at, level:+d.level, by:getWho()}); p.germs.sort((a,b)=>a.at<b.at?-1:1); if(!p.tasks.germ||at>p.tasks.germ) p.tasks.germ=at; save(); toast('Keimtest gespeichert'); });
+    const gs=document.getElementById('gstart'); if(gs) gs.addEventListener('submit',e=>{ e.preventDefault(); const d=Object.fromEntries(new FormData(gs)); const p=P();
+      p.germRun={start:new Date(d.at||Date.now()).toISOString(), product:String(d.product||'').trim(), by:getWho()}; p.tasks.germ=p.germRun.start; save(); render(); toast('Keimtest gestartet – Erinnerung zum Ablesen kommt'); });
+    const gc=document.getElementById('gcancel'); if(gc) gc.onclick=()=>{ if(gc.dataset.sure!=='1'){ gc.dataset.sure='1'; gc.textContent='Wirklich abbrechen?'; return; } P().germRun=null; save(); render(); };
+    const g=document.getElementById('gform'); if(g) g.addEventListener('submit',e=>{ e.preventDefault(); const d=Object.fromEntries(new FormData(g)); const p=P(), r=p.germRun;
+      const at = r ? r.start : new Date((d.at||new Date().toISOString().slice(0,10))+'T12:00').toISOString();
+      const rec={at, readAt:new Date().toISOString(), bact:+d.bact, fungi:d.fungi===''?null:+d.fungi, product:r?.product||'', by:getWho()};
+      // Bakterien zuerst, Pilze später: gleichen Test ergänzen statt doppelt anlegen
+      const same=p.germs.find(x=>x.at===at); if (same) Object.assign(same, {bact:rec.bact, fungi:rec.fungi??same.fungi, readAt:rec.readAt}); else p.germs.push(rec);
+      p.germs.sort((a,b)=>a.at<b.at?-1:1); if(!p.tasks.germ||at>p.tasks.germ) p.tasks.germ=at;
+      if (r && rec.fungi!=null) p.germRun=null; // fertig abgelesen
+      save(); render(); toast(r&&rec.fungi==null?'Bakterien gespeichert – Hefen/Pilze später ablesen':'Keimtest gespeichert'); });
     const f=document.getElementById('dform'); if(!f) return;
     f.addEventListener('submit',e=>{ e.preventDefault(); const d=Object.fromEntries(new FormData(f)); const p=P(); const at=new Date(d.at||Date.now()).toISOString();
       p.doses.push({at, what:d.what+(d.note?` (${d.note})`:''), amount:d.amount||'', by:getWho()}); p.doses.sort((a,b)=>a.at<b.at?-1:1); if(p.doses.length>400) p.doses.shift();
@@ -1161,7 +1206,7 @@ const after = {
       const fc=n('filterCount'); if (fc!=null && fc>=0 && fc<=6 && fc!==p.filters.length){ while(p.filters.length<fc) p.filters.push({n:p.filters.length+1,status:p.filters.length?'spare':'in',since:null,cleanings:0,lastClean:null,uses:0}); p.filters.length=fc; }
       c.plan = f.get('plan')||c.plan;
       for (const k of ['phMin','phMax','minusG','dropDays','usWeek','basicWeek','softPer5','ctrlDays','rinseDays','swapDays']){ const v=n('bs_'+k); if(v!=null) c.bs[k]=v; }
-      for (const k of ['filterDeepDays','filterMaxClean','shockPer1000','phMinusGper01','phPlusGper01','phMin','phMax','phCrit','phCritLow','usMin','usMax','taMin','taMax','taPlusGper10','hardMax','ureaMax','germDays']){ const v=n(k); if(v!=null) c[k]=v; }
+      for (const k of ['filterDeepDays','filterMaxClean','shockPer1000','phMinusGper01','phPlusGper01','phMin','phMax','phCrit','phCritLow','usMin','usMax','taMin','taMax','taPlusGper10','hardMax','ureaMax','germDays','germReadB','germReadF']){ const v=n(k); if(v!=null) c[k]=v; }
       TASKS.forEach(t=>{const v=n('int_'+t.k); if(v) c.intervals[t.k]=v;});
       save(); render(); toast('Gespeichert');
     });
@@ -1307,14 +1352,20 @@ document.addEventListener('click',e=>{
   else if (t.dataset.dedit){
     const p=P(), d=p.doses.find(x=>x.at+'|'+x.what===t.dataset.dedit); if(!d) return;
     window._dedit=t.dataset.dedit; const unit=(d.amount.match(/[a-zA-Z]+$/)||['ml'])[0], val=parseFloat(String(d.amount).replace(',','.'))||'';
-    document.getElementById('modal').innerHTML=`<div class="modal" data-close="1"><div class="card"><h2>Menge korrigieren</h2><p class="small">${esc(d.what)} · ${dtstr(d.at)}</p>
+    document.getElementById('modal').innerHTML=`<div class="modal" data-close="1"><div class="card"><h2>Eintrag korrigieren</h2><p class="small">${esc(d.what)} · ${dtstr(d.at)}</p>
       <label>Tatsächliche Menge (${unit})</label><input id="de_val" inputmode="decimal" value="${val}" style="font-size:20px">
+      ${isAdmin()?`<label>Wann eingefüllt</label><input type="datetime-local" id="de_at" value="${(()=>{const x=new Date(d.at); x.setMinutes(x.getMinutes()-x.getTimezoneOffset()); return x.toISOString().slice(0,16);})()}">`:''}
       <button class="btn full" data-deditok="${unit}">Speichern</button><button class="btn full ghost" data-close="1">Abbrechen</button></div></div>`;
   }
   else if (t.dataset.deditok){
     const p=P(), d=p.doses.find(x=>x.at+'|'+x.what===window._dedit), v=Number(String(document.getElementById('de_val').value).replace(',','.'));
     if (!d || isNaN(v)) return toast('Bitte eine Zahl eintragen');
     d.amount=`${fmt(v, v%1?1:0)} ${t.dataset.deditok}`; d.edited=(getWho()||'')+' '+new Date().toLocaleDateString('de-DE');
+    const atEl=document.getElementById('de_at');
+    if (atEl && atEl.value && isAdmin()){ const na=new Date(atEl.value).toISOString();
+      if (na!==d.at){ const oldKey=d.at+'|'+d.what; p.deletedDoses=[...(p.deletedDoses||[]), oldKey]; d.at=na; p.doses.sort((a,b)=>a.at<b.at?-1:1);
+        const tk=/^UltraShock/.test(d.what)?'us':/^Basic/.test(d.what)?'basic':null;
+        if (tk){ const ts=p.doses.filter(x=>tk==='us'?/^UltraShock/.test(x.what):/^Basic/.test(x.what)).map(x=>x.at).sort(); p.tasks[tk]=ts[ts.length-1]; } } }
     closeModal(); save(); render(); toast('Korrigiert ✓');
   }
   else if (t.dataset.ddel && isAdmin()){

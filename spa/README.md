@@ -48,3 +48,6 @@ eigener Render-Dienst `spa-pflege`, eigene Datenbank und Zugänge.
 - 29.11. mittags: Filter-Kreislauf (Bundschuh): eingebaut → alle 14 Tage nur ausspülen (Aufgabe `rinse`) →
   nach 28 Tagen tauschen (Aufgabe `filter`, Vorschlag: am längsten im Vorrat) → ausgebauter „chemisch reinigen“ (`dirty`)
   → `drying` → ab 1 Tag „In Vorrat“ (`spare`). Stand 29.11.: Filter 1 Vorrat, 2 chemisch reinigen, 3 eingebaut (Migration `fv3`).
+- 24.12.: Keimtest allgemein für Dip-Slides (Bakterien 10²–10⁷ KBE/ml, Hefen/Pilze keine/+/++/+++), Ablauf „Test gestartet“
+  (`germRun`) → Erinnerung Bakterien nach `germReadB` (2) und Hefen/Pilze nach `germReadF` (4) Tagen. Laufender Test vom 24.12.
+  (Stricker Dip Slides Kombi) per Migration `gv1` eingetragen. Protokoll: Admin kann auch die Uhrzeit korrigieren.
