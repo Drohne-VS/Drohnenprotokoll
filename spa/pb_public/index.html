@@ -191,6 +191,15 @@ function startPhase(pool, now=Date.now()){
   return d>=1 && d<=14 ? d : null;
 }
 
+// Messbereich PoolLab: UR = unter, OR = über dem Messbereich
+const RANGE={ph:[6.5,8.4,2], clo2:[0,11.4,2], ta:[0,200,0], urea:[0,2.5,2], th:[0,500,0]};
+function parseMeas(str,k){ const t=String(str??'').replace(',','.').trim().toUpperCase();
+  if (t==='') return {v:null}; const r=RANGE[k];
+  if (r && (t==='UR'||t.startsWith('<'))) return {v:r[0]===0?0:+(r[0]-0.1).toFixed(2), flag:'UR'};
+  if (r && (t==='OR'||t.startsWith('>'))) return {v:+(r[1]+(r[2]?0.1:1)).toFixed(2), flag:'OR'};
+  const n=Number(t); return {v:isNaN(n)?NaN:n}; }
+function fmtM(m,k,d){ const f=m.flags?.[k], r=RANGE[k]; if (f==='UR') return '< '+fmt(r[0],r[2]); if (f==='OR') return '> '+fmt(r[1],r[2]); return fmt(m[k],d); }
+function urChips(target){ return `<span style="display:inline-flex;gap:4px;margin-left:6px"><button type="button" class="btn sm ghost" style="padding:2px 8px" data-urset="${target}|UR">UR</button><button type="button" class="btn sm ghost" style="padding:2px 8px" data-urset="${target}|OR">OR</button></span>`; }
 function rate(val, okLo, okHi, critLo, critHi){
   if (val==null||isNaN(val)) return null;
   if ((critLo!=null && val<critLo) || (critHi!=null && val>critHi)) return 'crit';
@@ -206,8 +215,12 @@ function evaluate(m, pool, mode, now=Date.now()){
   // pH
   if (m.ph!=null){
     const s = rate(m.ph, c.phMin, c.phMax, c.phCritLow, c.phCrit-0.0001);
-    P.push({k:'ph', l:'pH-Wert', v:fmt(m.ph,2), s, t: s==='ok'?`Ziel ${fmt(c.phMin,1)}–${fmt(c.phMax,1)}` : m.ph>c.phMax ? (bsMode?`über Ziel ${fmt(c.phMin,1)}–${fmt(c.phMax,1)}`:(m.ph>=c.phCrit?'zu hoch – Kalkausfall möglich':'leicht zu hoch')) : (bsMode&&m.ph<c.phCritLow?'zu sauer':'zu niedrig')});
-    if (bsMode && m.ph>c.phMax){
+    if (m.flags?.ph==='UR'){ P.push({k:'ph', l:'pH-Wert', v:fmtM(m,'ph',2), s:'crit', t:'unter Messbereich – zu sauer'});
+      R.push({s:'crit', t:'pH zu tief (UR) – anheben, nicht baden', a:`ca. ${fmt(Math.round(40*V/10)*10)} g Natron`, d:'Kein pH-Minus mehr, auch nicht beim Nachfüllen. Alka-Plus bzw. Kaiser Natron (Natriumhydrogencarbonat) in einem Eimer warmem Wasser auflösen und bei laufenden Düsen langsam zugeben. Am nächsten Tag pH und Alkalinität messen, bei Bedarf wiederholen. Bis der pH wieder messbar ist: nicht baden.'}); }
+    else if (m.flags?.ph==='OR'){ P.push({k:'ph', l:'pH-Wert', v:fmtM(m,'ph',2), s:'crit', t:'über Messbereich – zu hoch'}); R.push({s:'crit', t:'pH sehr hoch (OR)', a:'', d:'pH-Minus in Teilmengen geben, am nächsten Tag erneut messen.'}); }
+    else P.push({k:'ph', l:'pH-Wert', v:fmt(m.ph,2), s, t: s==='ok'?`Ziel ${fmt(c.phMin,1)}–${fmt(c.phMax,1)}` : m.ph>c.phMax ? (bsMode?`über Ziel ${fmt(c.phMin,1)}–${fmt(c.phMax,1)}`:(m.ph>=c.phCrit?'zu hoch – Kalkausfall möglich':'leicht zu hoch')) : (bsMode&&m.ph<c.phCritLow?'zu sauer':'zu niedrig')});
+    if (m.flags?.ph){ /* oben behandelt */ }
+    else if (bsMode && m.ph>c.phMax){
       R.push({s:m.ph>=c.phCrit?'crit':'warn', t:'pH-Minus zugeben', a:`${fmt(b.minusG)} g`, d:`Nach Bundschuh: ${b.minusG} g bei laufenden Pumpen. Ab jetzt jeden Tag den pH messen (nur Kammer 1 reicht) und jeweils ${b.minusG} g geben, solange er über ${fmt(c.phMax,1)} liegt. Ist er im Ziel, kein pH-Minus mehr – dann nur noch wöchentlich messen.`});
     } else if (bsMode && m.ph<c.phMin){
       R.push({s:m.ph<c.phCritLow?'crit':'warn', t:'Kein pH-Minus mehr geben', a:'', d:m.ph<c.phCritLow?`pH unter ${fmt(c.phCritLow,1)} ist zu sauer (Korrosion, Hautreizung möglich). Auch beim Nachfüllen kein pH-Minus. Bundschuh/Armstark fragen – ggf. Alka-Plus zugeben.`:'Der pH ist unter dem Ziel. Beim nächsten Nachfüllen das pH-Minus weglassen und in ein paar Tagen erneut messen.'});
@@ -226,7 +239,7 @@ function evaluate(m, pool, mode, now=Date.now()){
     if (m.clo2>c.usMax){ s='crit'; t=`über ${fmt(c.usMax)} mg/l – nicht baden`; }
     else if (m.clo2<c.usMin && (phase || cloudy || smell)){ s = m.clo2<0.1?'crit':'warn'; t='zu niedrig'; }
     else if (m.clo2<c.usMin){ s='warn'; t=`unter ${fmt(c.usMin,1)} mg/l`; }
-    P.push({k:'clo2', l:'UltraShock (ClO₂)', v:fmt(m.clo2,2)+' mg/l', s, t});
+    P.push({k:'clo2', l:'UltraShock (ClO₂)', v:fmtM(m,'clo2',2)+' mg/l', s, t});
     if (m.clo2>c.usMax) R.push({s:'crit', t:'Nicht baden', a:'', d:'Hautreizungen möglich. Abdeckung offen lassen, Pumpen laufen lassen und warten, bis der Wert unter 5 mg/l liegt.'});
   }
   const usLow = m.clo2!=null && m.clo2<c.usMin;
@@ -258,8 +271,8 @@ function evaluate(m, pool, mode, now=Date.now()){
   // Alkalinität
   if (m.ta!=null){
     const s = bsMode ? '' : rate(m.ta, c.taMin, c.taMax, 50, 180);
-    if (bsMode){ P.push({k:'ta', l:'Alkalinität', v:fmt(m.ta)+' mg/l', s:'', t:'nur zur Kontrolle'}); } else {
-    P.push({k:'ta', l:'Alkalinität', v:fmt(m.ta)+' mg/l', s, t:s==='ok'?`Ziel ${c.taMin}–${c.taMax}`:(m.ta<c.taMin?'zu niedrig – pH schwankt':'zu hoch – pH steigt')});
+    if (bsMode){ P.push({k:'ta', l:'Alkalinität', v:fmtM(m,'ta',0)+' mg/l', s:'', t:'nur zur Kontrolle'}); } else {
+    P.push({k:'ta', l:'Alkalinität', v:fmtM(m,'ta',0)+' mg/l', s, t:s==='ok'?`Ziel ${c.taMin}–${c.taMax}`:(m.ta<c.taMin?'zu niedrig – pH schwankt':'zu hoch – pH steigt')});
     if (m.ta<c.taMin){ const g=Math.max(5,Math.round((100-m.ta)/10*c.taPlusGper10*V));
       R.unshift({s:m.ta<50?'crit':'warn', t:'Alkalinität anheben (zuerst!)', a:`ca. ${fmt(g)} g Alka-Plus`, d:`Ziel ca. 100 mg/l. Mittel: „Alka-Plus“ (Natriumhydrogencarbonat) – ist nicht im SpaBalancer-Set, gibt es im Whirlpool-Fachhandel. Erst die Hälfte (${fmt(Math.round(g/2))} g) in einem Eimer Wasser auflösen und bei laufenden Pumpen zugeben, am nächsten Tag Alkalinität und pH neu messen. Den pH erst danach korrigieren – pH-Minus senkt die Alkalinität zusätzlich.`}); }
     if (m.ta>c.taMax) R.push({s:'warn', t:'Alkalinität senken', a:'', d:'Mit pH-Minus in kleinen Schritten senken, das senkt auch die Alkalinität.'});
@@ -550,7 +563,7 @@ function latestMerged(p){
   if (!p.log.length) return null;
   const m={_at:{}}, keys=['ph','clo2','ta','th','urea','temp'];
   for (let i=p.log.length-1;i>=0;i--){ const x=p.log[i];
-    keys.forEach(k=>{ if (m[k]==null && x[k]!=null){ m[k]=x[k]; m._at[k]=x.at; } });
+    keys.forEach(k=>{ if (m[k]==null && x[k]!=null){ m[k]=x[k]; m._at[k]=x.at; if (x.flags?.[k]){ m.flags=m.flags||{}; m.flags[k]=x.flags[k]; } } });
     if (m.look==null && x.look!=null){ ['look','smell','foam','bio'].forEach(k=>{ m[k]=x[k]; m._at[k]=x.at; }); }
   }
   m.at=p.log[p.log.length-1].at; return m;
@@ -618,7 +631,8 @@ function openSingle(k){
     <li>${q.extra?'':kdot(q.ch)+' '}1 Tablette <b>${q.tab}</b> in Kammer ${q.ch}, mit dem <b>${q.stab}</b> Stab zerdrücken und rühren, Deckel zu.</li>
     <li><b>${tn}</b> kurz drücken, dann <b>OK/TEST</b>. Warten, bis der Wert erscheint.</li>
     <li>Danach Küvette ausspülen.</li></ol>
-   <label>${q.name}${q.unit?' ('+q.unit+')':''} – Display: ${q.disp}</label><input id="sg_val" inputmode="decimal">
+   <label>${q.name}${q.unit?' ('+q.unit+')':''} – Display: ${q.disp}${RANGE[k]?urChips('#sg_val'):''}</label><input id="sg_val" inputmode="decimal">
+   ${RANGE[k]?'<div class="hint">Zeigt das Gerät „UR“ (unter Messbereich) oder „OR“ (über Messbereich), einfach den passenden Knopf tippen.</div>':''}
    <button class="btn full" data-singlesave="${k}">Speichern</button><button class="btn full ghost" data-close="1">Abbrechen</button></div></div>`;
   document.getElementById('sg_k').onchange=e=>openSingle(e.target.value);
 }
@@ -712,11 +726,11 @@ function vMeasure(){
   <form id="mform">
     <label>Zeitpunkt</label><input type="datetime-local" name="at" value="${now.toISOString().slice(0,16)}">
     <div class="row">
-      <div><label>pH-Wert</label><input name="ph" inputmode="decimal" placeholder="z. B. 7,4"></div>
-      <div><label>Chlordioxid (UltraShock) mg/l</label><input name="clo2" inputmode="decimal" placeholder="z. B. 0,4"></div>
+      <div><label>pH-Wert${urChips('#mform input[name=ph]')}</label><input name="ph" inputmode="decimal" placeholder="z. B. 7,4"></div>
+      <div><label>Chlordioxid mg/l${urChips('#mform input[name=clo2]')}</label><input name="clo2" inputmode="decimal" placeholder="z. B. 0,4"></div>
     </div>
     <div class="row">
-      <div><label>Alkalinität mg/l</label><input name="ta" inputmode="decimal" placeholder="optional"></div>
+      <div><label>Alkalinität mg/l${urChips('#mform input[name=ta]')}</label><input name="ta" inputmode="decimal" placeholder="optional"></div>
       <div><label>Gesamthärte mg/l CaCO₃</label><input name="th" inputmode="decimal" placeholder="optional"></div>
     </div>
     <div class="row">
@@ -735,7 +749,7 @@ function vMeasure(){
   <div id="evalOut"></div>
   ${germCard(P(), now)}
   <div class="card"><h2>Zugabe nachtragen</h2><p class="small" style="margin-top:0">Für Mittel, die schon eingefüllt wurden – auch mit früherem Datum.</p>
-  <form id="dform"><div class="row"><div><label>Mittel</label><select name="what">${['UltraShock','Basic','SoftWater','pH-Minus','pH-Plus','Filterreiniger','Sonstiges'].map(x=>`<option>${x}</option>`).join('')}</select></div>
+  <form id="dform"><div class="row"><div><label>Mittel</label><select name="what">${['UltraShock','Basic','SoftWater','pH-Minus','Natron / Alka-Plus','pH-Plus','AntiFoam','Filterreiniger','Sonstiges'].map(x=>`<option>${x}</option>`).join('')}</select></div>
   <div><label>Menge</label><input name="amount" placeholder="z. B. 50 ml"></div></div>
   <label>Wann</label><input type="datetime-local" name="at" value="${now.toISOString().slice(0,16)}">
   <label>Notiz</label><input name="note" placeholder="optional">
@@ -823,11 +837,11 @@ function vHistory(){
   const germsHtml = p.germs.length?`<div class="card"><h2>Keimtests</h2><table>${[...p.germs].reverse().map(g=>`<tr><td>${dstr(g.at)}</td><td class="c-${germRes(g).s}">${germRes(g).txt}</td><td class="small">${esc(g.product||'')} ${esc(g.by||'')}</td></tr>`).join('')}</table></div>`:'';
   const proto = p.doses.length?`<div class="card"><h2>Protokoll</h2><table>${[...p.doses].reverse().slice(0,80).map(d=>`<tr><td>${dtstr(d.at)}</td><td>${esc(d.what)}</td><td>${esc(d.amount)}</td><td class="small">${esc(d.by||'')}</td><td style="white-space:nowrap">${d.amount?`<button class="btn sm ghost" data-dedit="${esc(d.at+'|'+d.what)}">✎</button>`:''}${isAdmin()?`<button class="btn sm ghost" data-ddel="${esc(d.at+'|'+d.what)}">✕</button>`:''}</td></tr>`).join('')}</table></div>`:'';
   if (!L.length) return `<div class="card"><p class="small">Noch keine Messungen.</p></div>${germsHtml}${proto}`;
-  const cell=(v,s,d)=>`<td class="c-${s||''}">${v==null?'–':fmt(v,d)}</td>`;
+  const cell=(v,s,d,m,k)=>`<td class="c-${s||''}">${v==null?'–':(m&&k?fmtM(m,k,d):fmt(v,d))}</td>`;
   return `<div class="card chart"><h2>pH-Verlauf</h2>${chart(p.log,'ph',[p.cfg.phMin,p.cfg.phMax],6.4,8.4)}</div>
   <div class="card chart"><h2>UltraShock (ClO₂) mg/l</h2>${chart(p.log,'clo2',[p.cfg.usMin,p.cfg.usMax],0,null)}</div>
   <div class="card"><h2>Alle Messungen</h2><div style="overflow-x:auto"><table><tr><th>Datum</th><th>pH</th><th>ClO₂</th><th>TA</th><th>°dH</th><th>Wer</th><th></th></tr>
-  ${L.map(m=>{const e=evaluate(m,p);const s=k=>e.params.find(x=>x.k===k)?.s;return `<tr>${'<td>'+dtstr(m.at)+'</td>'}${cell(m.ph,s('ph'),2)}${cell(m.clo2,s('clo2'),2)}${cell(m.ta,s('ta'),0)}${cell(m.th!=null?dHfromMg(m.th):null,s('th'),1)}<td class="small">${esc(m.by||'')}</td><td>${isAdmin()?`<button class="btn sm ghost" data-del="${m.id}">✕</button>`:''}</td></tr>`}).join('')}
+  ${L.map(m=>{const e=evaluate(m,p);const s=k=>e.params.find(x=>x.k===k)?.s;return `<tr>${'<td>'+dtstr(m.at)+'</td>'}${cell(m.ph,s('ph'),2,m,'ph')}${cell(m.clo2,s('clo2'),2,m,'clo2')}${cell(m.ta,s('ta'),0,m,'ta')}${cell(m.th!=null?dHfromMg(m.th):null,s('th'),1)}<td class="small">${esc(m.by||'')}</td><td>${isAdmin()?`<button class="btn sm ghost" data-del="${m.id}">✕</button>`:''}</td></tr>`}).join('')}
   </table></div></div>
   ${germsHtml}
   ${p.doses.length?`<div class="card"><h2>Protokoll</h2><table>${[...p.doses].reverse().slice(0,80).map(d=>`<tr><td>${dtstr(d.at)}</td><td>${esc(d.what)}</td><td>${esc(d.amount)}</td><td class="small">${esc(d.by||'')}</td><td style="white-space:nowrap">${d.amount?`<button class="btn sm ghost" data-dedit="${esc(d.at+'|'+d.what)}">✎</button>`:''}${isAdmin()?`<button class="btn sm ghost" data-ddel="${esc(d.at+'|'+d.what)}">✕</button>`:''}</td></tr>`).join('')}</table></div>`:''}`;
@@ -983,7 +997,8 @@ const HELP = [
     'Nach dem Einschalten ZERO gemacht? Richtiger Parameter unten im Display (PH / CLO2 / TA)?',
     'Tablette vollständig aufgelöst? T-Taste und OK/TEST gedrückt, Countdown abgewartet?',
     'Tabletten nicht mit den Fingern berühren, trocken lagern, Haltbarkeit prüfen.',
-    'Im Zweifel einfach als Einzelwert noch mal messen.']},
+    'Im Zweifel einfach als Einzelwert noch mal messen.',
+    'Zeigt das Gerät „UR“: Wert liegt UNTER dem Messbereich (pH unter 6,5). „OR“: ÜBER dem Messbereich. In der App die Knöpfe UR/OR neben dem Eingabefeld nutzen.']},
   {k:'durchfluss', t:'Schwache Düsen / Fehlermeldung Durchfluss', steps:[
     'Filter herausnehmen, sauberen Filter einsetzen.',
     'Wasserstand prüfen – alle Skimmer müssen unter Wasser sein.',
@@ -1079,9 +1094,9 @@ function vWizard(){
   if (st===4){ const v=wiz.v, seg=(k,opts)=>`<div class="seg" data-wseg="${k}">${opts.map(([val,l])=>`<button type="button" data-val="${val}" class="${v[k]===val?'on':''}">${l}</button>`).join('')}</div>`;
     h=`<div class="card"><h2>5. Werte eintragen</h2>
     <p class="small" style="margin-top:0">Die Werte genau so abtippen, wie sie im Display stehen.</p>
-    <label>${kdot(1)} Kammer 1 · pH-Wert <span class="small">(Display: PH)</span></label><input data-wv="ph" inputmode="decimal" value="${v.ph??''}" placeholder="z. B. 7,4">
-    <label>${kdot(2)} Kammer 2 · UltraShock <span class="small">(Display: CLO2, in mg/l)</span></label><input data-wv="clo2" inputmode="decimal" value="${v.clo2??''}" placeholder="z. B. 0,40">
-    <label>${kdot(3)} Kammer 3 · Alkalinität <span class="small">(Display: TA, in mg/l – nur wenn gemessen)</span></label><input data-wv="ta" inputmode="decimal" value="${v.ta??''}" placeholder="z. B. 90">
+    <label>${kdot(1)} Kammer 1 · pH-Wert <span class="small">(Display: PH)</span>${urChips('[data-wv=ph]')}</label><input data-wv="ph" inputmode="decimal" value="${v._raw?.ph??v.ph??''}" placeholder="z. B. 7,4">
+    <label>${kdot(2)} Kammer 2 · UltraShock <span class="small">(Display: CLO2, in mg/l)</span>${urChips('[data-wv=clo2]')}</label><input data-wv="clo2" inputmode="decimal" value="${v._raw?.clo2??v.clo2??''}" placeholder="z. B. 0,40">
+    <label>${kdot(3)} Kammer 3 · Alkalinität <span class="small">(Display: TA, in mg/l – nur wenn gemessen)</span>${urChips('[data-wv=ta]')}</label><input data-wv="ta" inputmode="decimal" value="${v._raw?.ta??v.ta??''}" placeholder="z. B. 90">
     <label>Wie sieht das Wasser aus?</label>${seg('look',[['klar','klar'],['leicht','leicht trüb'],['trüb','trüb'],['grün','grünlich']])}
     <label>Riecht es?</label>${seg('smell',[['nein','neutral'],['ja','riecht']])}
     <label>Schaum?</label>${seg('foam',[['nein','nein'],['ja','ja']])}
@@ -1114,7 +1129,7 @@ function howTo(r){
 }
 function wizSave(){
   if (wiz.saved) return;
-  const p=P(), v=wiz.v, m={id:Date.now().toString(36), at:new Date().toISOString(), ph:v.ph, clo2:v.clo2, ta:v.ta, th:null, temp:null, note:'geführt', look:v.look, smell:v.smell, foam:v.foam, bio:v.bio||'nein', urea:v.urea??null, by:getWho()};
+  const p=P(), v=wiz.v, m={id:Date.now().toString(36), at:new Date().toISOString(), ph:v.ph, clo2:v.clo2, ta:v.ta, th:null, temp:null, note:'geführt', look:v.look, smell:v.smell, foam:v.foam, bio:v.bio||'nein', urea:v.urea??null, by:getWho()}; if (v.flags && Object.keys(v.flags).length) m.flags={...v.flags};
   p.log.push(m); if(p.log.length>400) p.log.shift(); if (m.ph!=null) p.tasks.ph=m.at;
   wiz.saved=true; save();
 }
@@ -1134,9 +1149,9 @@ const after = {
     }));
     document.getElementById('mform').addEventListener('submit',e=>{
       e.preventDefault(); const f=new FormData(e.target);
-      const n=k=>{const v=String(f.get(k)||'').replace(',','.').trim(); return v===''?null:Number(v);};
+      const flags={}; const n=k=>{const r=parseMeas(f.get(k),k); if(r.flag) flags[k]=r.flag; return r.v;};
       const seg=k=>document.querySelector(`.seg[data-name="${k}"] .on`)?.dataset.val;
-      const m={id:Date.now().toString(36), at:new Date(f.get('at')||Date.now()).toISOString(), ph:n('ph'), clo2:n('clo2'), ta:n('ta'), th:n('th'), temp:n('temp'), note:String(f.get('note')||''), by:getWho(), look:seg('look'), smell:seg('smell'), foam:seg('foam'), bio:seg('bio'), urea:n('urea')};
+      const m={id:Date.now().toString(36), at:new Date(f.get('at')||Date.now()).toISOString(), ph:n('ph'), clo2:n('clo2'), ta:n('ta'), th:n('th'), temp:n('temp'), note:String(f.get('note')||''), by:getWho(), look:seg('look'), smell:seg('smell'), foam:seg('foam'), bio:seg('bio'), urea:n('urea')}; if (Object.keys(flags).length) m.flags=flags;
       if ([m.ph,m.clo2,m.ta,m.th,m.temp,m.urea].some(v=>v!=null&&isNaN(v))) return toast('Bitte nur Zahlen eintragen');
       const p=P(); p.log.push(m); p.log.sort((a,b)=>a.at<b.at?-1:1); if(p.log.length>400) p.log.splice(0,p.log.length-400);
       if (m.ph!=null) p.tasks.ph=m.at;
@@ -1181,7 +1196,7 @@ const after = {
   },
   wizard(){
     document.querySelectorAll('[data-wseg]').forEach(seg=>seg.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; wiz.v[seg.dataset.wseg]=b.dataset.val; seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));}));
-    document.querySelectorAll('[data-wv]').forEach(inp=>inp.addEventListener('input',()=>{const t=inp.value.replace(',','.').trim(); wiz.v[inp.dataset.wv]= t===''?null:Number(t);}));
+    document.querySelectorAll('[data-wv]').forEach(inp=>inp.addEventListener('input',()=>{ const k=inp.dataset.wv, r=parseMeas(inp.value,k); wiz.v[k]=r.v; wiz.v.flags=wiz.v.flags||{}; wiz.v._raw=wiz.v._raw||{}; wiz.v._raw[k]=inp.value; if(r.flag) wiz.v.flags[k]=r.flag; else delete wiz.v.flags[k]; }));
     document.querySelectorAll('[data-wcheck]').forEach(cb=>cb.addEventListener('change',()=>{wiz.checks[cb.dataset.wcheck]=cb.checked;}));
     const ev=document.getElementById('wEval'); if(ev) ev.onclick=()=>{
       const v=wiz.v; if ([v.ph,v.clo2,v.ta,v.urea].some(x=>x!=null&&isNaN(x))) return toast('Bitte nur Zahlen eintragen');
@@ -1249,10 +1264,11 @@ const after = {
 };
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave],[data-doseok],[data-dedit],[data-deditok],[data-single],[data-singlesave],[data-fstore]'); if(!t) return;
+  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave],[data-doseok],[data-dedit],[data-deditok],[data-single],[data-singlesave],[data-fstore],[data-urset]'); if(!t) return;
   const p0=P(), F=n=>p0.filters.find(f=>f.n===+n), now=new Date().toISOString();
   if (t.dataset.close!==undefined){ if(e.target===t || t.tagName==='BUTTON') closeModal(); return; }
   if (t.dataset.wgo){ wiz.step=Math.max(0,Math.min(6,wiz.step+ +t.dataset.wgo)); if(wiz.step===5&&!wiz.ev) wiz.step=4; render(); window.scrollTo(0,0); return; }
+  if (t.dataset.urset){ const [sel,val]=t.dataset.urset.split('|'), el=document.querySelector(sel); if(el){ el.value=val; el.dispatchEvent(new Event('input',{bubbles:true})); } return; }
   if (t.dataset.wtick){ wiz.ticks=wiz.ticks||{}; wiz.ticks[t.dataset.wtick]=!wiz.ticks[t.dataset.wtick]; render(); return; }
   if (t.dataset.wstep){ wiz.step=+t.dataset.wstep; render(); return; }
   if (t.dataset.swapin){ const out=p0.filters.find(f=>f.status==='in'), inn=F(t.dataset.swapin);
@@ -1266,12 +1282,12 @@ document.addEventListener('click',e=>{
   if (t.dataset.frinsein){ const f=F(t.dataset.frinsein); f.rinses=(f.rinses||0)+1; p0.tasks.filter=now; logDose(p0, `Filter ${f.n} ausgespült (eingebaut)`); closeModal(); save(); render(); toast(`Filter ${f.n} ausgespült`); return; }
   if (t.dataset.phquick){ openPhQuick(); return; }
   if (t.dataset.single){ openSingle(t.dataset.single); return; }
-  if (t.dataset.singlesave){ const k=t.dataset.singlesave, q=SINGLE[k], v=String(document.getElementById('sg_val').value).replace(',','.').trim(), val=Number(v);
-    if (v===''||isNaN(val)||val<q.min||val>q.max) return toast('Bitte einen gültigen Wert eintragen');
+  if (t.dataset.singlesave){ const k=t.dataset.singlesave, q=SINGLE[k], pm=parseMeas(document.getElementById('sg_val').value,k), val=pm.v;
+    if (val==null||isNaN(val)||(!pm.flag&&(val<q.min||val>q.max))) return toast('Bitte einen gültigen Wert eintragen');
     const wasHigh = isBS(p0) && phHigh(p0);
-    const m={id:Date.now().toString(36), at:now, ph:null, clo2:null, ta:null, th:null, temp:null, urea:null, note:'Einzelmessung', by:getWho()}; m[k]=val;
+    const m={id:Date.now().toString(36), at:now, ph:null, clo2:null, ta:null, th:null, temp:null, urea:null, note:'Einzelmessung', by:getWho()}; m[k]=val; if(pm.flag) m.flags={[k]:pm.flag};
     p0.log.push(m); if (k==='ph' && wasHigh) p0.tasks.ph=now;
-    closeModal(); save(); render(); toast(`${q.name}: ${fmt(val,q.dec)} gespeichert`); return; }
+    closeModal(); save(); render(); toast(`${q.name}: ${pm.flag?fmtM(m,k,q.dec):fmt(val,q.dec)} gespeichert`); return; }
   if (t.dataset.phsave){ const v=String(document.getElementById('pq_val').value).replace(',','.').trim(), ph=Number(v);
     if (v===''||isNaN(ph)||ph<5||ph>9.5) return toast('Bitte einen pH-Wert eintragen, z. B. 7,1');
     p0.log.push({id:Date.now().toString(36), at:now, ph, clo2:null, ta:null, th:null, temp:null, note:'nur pH', by:getWho()}); p0.tasks.ph=now;
