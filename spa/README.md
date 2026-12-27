@@ -52,3 +52,4 @@ eigener Render-Dienst `spa-pflege`, eigene Datenbank und Zugänge.
   (`germRun`) → Erinnerung Bakterien nach `germReadB` (2) und Hefen/Pilze nach `germReadF` (4) Tagen. Laufender Test vom 24.12.
   (Stricker Dip Slides Kombi) per Migration `gv1` eingetragen. Protokoll: Admin kann auch die Uhrzeit korrigieren.
 - 26.12.: Messwerte „UR“/„OR“ (unter/über Messbereich) über Knöpfe eintragbar (Feld `flags` je Messung); pH UR → Empfehlung Natron/Alka-Plus, nicht baden.
+- 27.12.: Jede Empfehlung mit Menge hat „Eingefüllt …“ (Menge änderbar, wird ins Protokoll geschrieben); in der Anleitung statt Häkchen.

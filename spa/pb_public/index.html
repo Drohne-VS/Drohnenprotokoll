@@ -714,8 +714,15 @@ function normCard(m, p){
    <div class="tiles">${e.params.map(x=>`<div class="tile ${x.s}"><div class="l">${x.l}</div><div class="v">${x.v}</div><div class="t">${esc(x.t)}</div></div>`).join('')}</div>
    <h3>Das würde die Norm empfehlen</h3>${e.recs.map(r=>`<div class="rec"><span class="dot ${r.s}"></span><div><b>${esc(r.t)}</b> ${r.a?`<span class="small">${esc(r.a)}</span>`:''}</div></div>`).join('')}</details>`;
 }
+function recDose(r){ // Empfehlung mit Menge -> Mittel, Zahl, Einheit
+  const m=String(r.a||'').match(/([\d.,]+)\s*(ml|g)\b/); if(!m) return null;
+  const txt=r.t+' '+r.a;
+  const product=/Natron|Alka/.test(txt)?'Natron / Alka-Plus':/pH-Minus/.test(txt)?'pH-Minus':/pH-Plus/.test(txt)?'pH-Plus':/SoftWater/.test(txt)?'SoftWater':/UltraShock/.test(txt)?'UltraShock':/Basic/.test(txt)?'Basic':r.t;
+  return {product, amount:Number(m[1].replace('.','').replace(',','.')), unit:m[2]};
+}
+function recBtn(r){ const d=recDose(r); if(!d) return ''; return `<button class="btn sm" style="margin-top:6px" data-recdose="${esc(JSON.stringify(d))}">Eingefüllt …</button>`; }
 function recsHtml(recs){
-  return recs.map(r=>`<div class="rec"><span class="dot ${r.s}"></span><div><b>${esc(r.t)}</b> ${r.a?`<span class="amt">${esc(r.a)}</span>`:''}<div class="small">${esc(r.d)}</div></div></div>`).join('');
+  return recs.map(r=>`<div class="rec"><span class="dot ${r.s}"></span><div><b>${esc(r.t)}</b> ${r.a?`<span class="amt">${esc(r.a)}</span>`:''}<div class="small">${esc(r.d)}</div>${recBtn(r)}</div></div>`).join('');
 }
 
 function vMeasure(){
@@ -1109,7 +1116,7 @@ function vWizard(){
     <div class="card"><h2>6. Dosieren</h2>
     ${todo.length?`<p class="small" style="margin-top:0">In dieser Reihenfolge abarbeiten und abhaken:</p>`:''}
     ${isBS(P())?'<p class="small">Nach Pflegeplan Bundschuh.</p>':''}
-    ${ev.recs.map((r,i)=>{const act=r.s!=='ok'||r.a; return `<div class="rec">${act?`<input type="checkbox" data-wcheck="${i}" ${wiz.checks[i]?'checked':''} style="width:22px;height:22px;flex:none;margin-top:2px">`:`<span class="dot ${r.s}"></span>`}<div><b>${esc(r.t)}</b> ${r.a?`<span class="amt">${esc(r.a)}</span>`:''}<div class="small">${esc(r.d)}${howTo(r)}</div></div></div>`;}).join('')}
+    ${ev.recs.map((r,i)=>{const dz=recDose(r), act=!dz&&(r.s!=='ok'); return `<div class="rec">${act?`<input type="checkbox" data-wcheck="${i}" ${wiz.checks[i]?'checked':''} style="width:22px;height:22px;flex:none;margin-top:2px">`:`<span class="dot ${r.s}"></span>`}<div><b>${esc(r.t)}</b> ${r.a?`<span class="amt">${esc(r.a)}</span>`:''}<div class="small">${esc(r.d)}${howTo(r)}</div>${dz?recBtn(r):''}</div></div>`;}).join('')}
     </div>
     ${normCard({...wiz.v}, P())}
     <div class="card small"><b>Sicherheit:</b> Mittel nie miteinander mischen. Für jedes Mittel einen eigenen, sauberen Messbecher nehmen. Immer das Mittel ins Wasser geben, nie Wasser ins Mittel. Kinder dosieren nur zusammen mit einem Erwachsenen. Nach dem Dosieren Hände waschen.</div>
@@ -1135,7 +1142,7 @@ function wizSave(){
 }
 function wizFinish(){
   const p=P();
-  (wiz.ev?.recs||[]).forEach((r,i)=>{ if (wiz.checks[i]) logDose(p, r.t, r.a); });
+  (wiz.ev?.recs||[]).forEach((r,i)=>{ if (wiz.checks[i] && !recDose(r)) logDose(p, r.t, ''); });
   save(); wiz={step:0, v:{look:'klar',smell:'nein',foam:'nein'}, ev:null, checks:{}, saved:false, ticks:{}};
   view='home'; render(); window.scrollTo(0,0); toast('Gespeichert – danke! 💧');
 }
@@ -1264,10 +1271,11 @@ const after = {
 };
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave],[data-doseok],[data-dedit],[data-deditok],[data-single],[data-singlesave],[data-fstore],[data-urset]'); if(!t) return;
+  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave],[data-doseok],[data-dedit],[data-deditok],[data-single],[data-singlesave],[data-fstore],[data-urset],[data-recdose]'); if(!t) return;
   const p0=P(), F=n=>p0.filters.find(f=>f.n===+n), now=new Date().toISOString();
   if (t.dataset.close!==undefined){ if(e.target===t || t.tagName==='BUTTON') closeModal(); return; }
   if (t.dataset.wgo){ wiz.step=Math.max(0,Math.min(6,wiz.step+ +t.dataset.wgo)); if(wiz.step===5&&!wiz.ev) wiz.step=4; render(); window.scrollTo(0,0); return; }
+  if (t.dataset.recdose){ const d=JSON.parse(t.dataset.recdose); openDose({title:`${d.product} einfüllen`, product:d.product, amount:d.amount, unit:d.unit, what:d.product, note:'Vorgabe der App. Hast du weniger oder mehr, einfach die echte Menge eintragen.'}); return; }
   if (t.dataset.urset){ const [sel,val]=t.dataset.urset.split('|'), el=document.querySelector(sel); if(el){ el.value=val; el.dispatchEvent(new Event('input',{bubbles:true})); } return; }
   if (t.dataset.wtick){ wiz.ticks=wiz.ticks||{}; wiz.ticks[t.dataset.wtick]=!wiz.ticks[t.dataset.wtick]; render(); return; }
   if (t.dataset.wstep){ wiz.step=+t.dataset.wstep; render(); return; }
