@@ -544,7 +544,7 @@ function homeTodo(p){
     if (!have) L.push({when:dd(rb), s:dd(rb)<=0?'warn':'ok', title:'Keimtest ablesen: Bakterien', sub:'gelbe Seite mit der Tafel vergleichen', label:dd(rb)<=0?'heute':`${wday(rb)} ${dshort(rb)}`, btn:dd(rb)<=0?`<button class="btn sm sec" data-view="measure">Eintragen</button>`:''});
     L.push({when:dd(rf), s:dd(rf)<=0?'warn':'ok', title:'Keimtest ablesen: Hefen/Pilze', sub:'rosa Seite mit der Tafel vergleichen', label:dd(rf)<=0?'heute':`${wday(rf)} ${dshort(rf)}`, btn:dd(rf)<=0?`<button class="btn sm sec" data-view="measure">Eintragen</button>`:''}); }
   (p.filters||[]).forEach(f=>{
-    if (f.status==='dirty') L.push({when:0, s:'warn', title:`Filter ${f.n} chemisch reinigen`, sub:'mit FilterClean, danach trocknen lassen', label:'heute', btn:`<button class="btn sm sec" data-fclean="${f.n}">Gereinigt</button>`});
+    if (f.status==='dirty') L.push({when:0, s:'warn', title:`Filter ${f.n} chemisch reinigen`, sub:'mit FilterClean, 12 Std. einweichen · <a href="#" data-helpk="filterchem">Anleitung</a>', label:'heute', btn:`<button class="btn sm sec" data-fclean="${f.n}">Gereinigt</button>`});
     else if (f.status==='drying') L.push(dryDone(f)
       ? {when:0, s:'ok', title:`Filter ${f.n} trocken?`, sub:'Dann in den Vorrat legen', label:'heute', btn:`<button class="btn sm sec" data-fstore="${f.n}">In Vorrat</button>`}
       : {when:1, s:'ok', title:`Filter ${f.n} trocknet`, sub:'ab morgen in den Vorrat', label:'morgen', btn:''});
@@ -784,7 +784,7 @@ function filterCard(p){
     <div class="small">${f.cleanings}× chemisch gereinigt · ${f.rinses||0}× ausgespült${f.since?` · erster Einbau ${dstr(f.since)}`:''}</div>
     <div class="seg" style="margin-top:6px">
      ${f.status==='in'?`${bs?`<button data-done="rinse">✓ Ausgespült</button>`:''}<button data-done="filter">Tauschen</button>`:''}
-     ${f.status==='dirty'?`<button data-fclean="${f.n}">✓ Chemisch gereinigt</button>`:''}
+     ${f.status==='dirty'?`<button data-helpk="filterchem">Anleitung</button><button data-fclean="${f.n}">✓ Chemisch gereinigt</button>`:''}
      ${f.status==='drying'?`<button data-fstore="${f.n}">✓ Trocken – in Vorrat</button>`:''}
      ${isAdmin()?`<button data-fedit="${f.n}">✎ Korrigieren</button><button data-fnew="${f.n}">Durch neuen ersetzt</button>`:''}</div>
    </div></div>`}).join('')}
@@ -935,6 +935,17 @@ function vSettings(){
 
 
 const HELP = [
+  {k:'filterchem', t:'Filter chemisch reinigen (FilterClean Classic)', steps:[
+    'Handschuhe und am besten eine Schutzbrille anziehen – Filterreiniger reizt Haut und Augen. Kinder fernhalten.',
+    'Filter grob mit dem Gartenschlauch bzw. der Filterbrause abspritzen.',
+    'Einen sauberen Eimer oder eine Wanne nehmen, in die der Filter ganz hineinpasst (für 2 Filter gern einen großen Behälter oder zwei Eimer).',
+    'Flasche gut schütteln. 100–200 ml FilterClean in den Behälter geben – je schmutziger der Filter, desto mehr.',
+    'Filter hineinstellen und mit Wasser auffüllen, bis er ganz bedeckt ist.',
+    'Ca. 12 Stunden einweichen lassen (z. B. über Nacht), Behälter abdecken.',
+    'Filter herausnehmen und sehr gründlich mit klarem Wasser ausspülen, zwischen allen Lamellen – Reinigerreste machen sonst Schaum im Whirlpool.',
+    'Filter vollständig trocknen lassen (mindestens 1 Tag), dann in der App „Trocken – in Vorrat“ tippen.',
+    'Reinigerlösung nicht in den Whirlpool kippen.'],
+    also:'In der App: nach dem Einweichen und Ausspülen beim Filter „✓ Chemisch gereinigt“ tippen.'},
   {k:'schaum', t:'Schaum auf dem Wasser', steps:[
     'Ruhe bewahren – Schaum ist meist harmlos und kommt fast immer von Duschgel, Shampoo, Haarspray, Hautcreme oder Waschmittelresten in Badesachen.',
     'Gegen den Schaum selbst: etwas AntiFoam nach Etikett zugeben (wirkt sofort, beseitigt aber nicht die Ursache).',
@@ -992,6 +1003,7 @@ const HELP = [
     'Wände und Wasserlinie abwischen, Abdeckung unten reinigen.',
     'UltraShock messen – ist kaum etwas nachweisbar, mit Bundschuh Schockbehandlung absprechen.',
     'Nach 2–3 Tagen erneut Keimtest.',
+    'Baut sich UltraShock auch nach der zweiten Schockbehandlung sehr schnell ab, steckt laut SpaBalancer meist viel Biofilm in den Leitungen → SystemFlush und Wasserwechsel.',
     'Bleibt es hoch oder ist das Wasser älter als 6 Monate: SystemFlush und Wasserwechsel.'],
     measure:[['UltraShock','DPD No. 1','Desinfektion vorhanden?'],['pH','Phenol Red','Kontrolle']], nobath:true},
   {k:'kalk', t:'Weiße Ablagerungen / Kalkrand', steps:[
@@ -1012,6 +1024,13 @@ const HELP = [
     'Ansaugöffnungen auf Blätter oder Fremdkörper prüfen.',
     'Meldung bleibt: Armstark-Kundendienst anrufen.']},
 ];
+function openHelp(k){
+  const h=HELP.find(x=>x.k===k); if(!h) return;
+  document.getElementById('modal').innerHTML=`<div class="modal" data-close="1"><div class="card" style="max-height:85vh;overflow:auto"><h2>${h.t}</h2>
+   <ol style="margin:8px 0 0;padding-left:20px">${h.steps.map(x=>`<li style="margin-bottom:6px">${esc(x)}</li>`).join('')}</ol>
+   ${h.also?`<p class="small"><b>Außerdem:</b> ${esc(h.also)}</p>`:''}
+   <button class="btn full ghost" data-close="1">Schließen</button></div></div>`;
+}
 function vHelp(){
   return `<div class="card status crit" style="display:block"><b>Wann besser nicht baden</b>
    <ul class="small" style="margin:6px 0 0;padding-left:18px">
@@ -1271,10 +1290,11 @@ const after = {
 };
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave],[data-doseok],[data-dedit],[data-deditok],[data-single],[data-singlesave],[data-fstore],[data-urset],[data-recdose]'); if(!t) return;
+  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave],[data-doseok],[data-dedit],[data-deditok],[data-single],[data-singlesave],[data-fstore],[data-urset],[data-recdose],[data-helpk]'); if(!t) return;
   const p0=P(), F=n=>p0.filters.find(f=>f.n===+n), now=new Date().toISOString();
   if (t.dataset.close!==undefined){ if(e.target===t || t.tagName==='BUTTON') closeModal(); return; }
   if (t.dataset.wgo){ wiz.step=Math.max(0,Math.min(6,wiz.step+ +t.dataset.wgo)); if(wiz.step===5&&!wiz.ev) wiz.step=4; render(); window.scrollTo(0,0); return; }
+  if (t.dataset.helpk){ e.preventDefault(); openHelp(t.dataset.helpk); return; }
   if (t.dataset.recdose){ const d=JSON.parse(t.dataset.recdose); openDose({title:`${d.product} einfüllen`, product:d.product, amount:d.amount, unit:d.unit, what:d.product, note:'Vorgabe der App. Hast du weniger oder mehr, einfach die echte Menge eintragen.'}); return; }
   if (t.dataset.urset){ const [sel,val]=t.dataset.urset.split('|'), el=document.querySelector(sel); if(el){ el.value=val; el.dispatchEvent(new Event('input',{bubbles:true})); } return; }
   if (t.dataset.wtick){ wiz.ticks=wiz.ticks||{}; wiz.ticks[t.dataset.wtick]=!wiz.ticks[t.dataset.wtick]; render(); return; }
