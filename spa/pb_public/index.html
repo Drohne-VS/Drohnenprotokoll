@@ -163,7 +163,7 @@ function defaultPool(type){
       vol, volConfirmed: type==='whirlpool',
       filterLifeMonths:12, filterMaxClean:25, filterDeepDays:90,
       plan: type==='whirlpool' ? 'bundschuh' : 'spabalancer',
-      bs: { phMin:6.5, phMax:6.8, phCritLow:6.2, phCrit:7.6, minusG:30, usWeek:30, basicWeek:30, softPer5:40, ctrlDays:7, rinseDays:14, swapDays:28, dropDays:3 },
+      bs: { phMin:6.5, phMax:6.8, phCritLow:6.2, phCrit:7.6, minusG:30, usWeek:30, basicWeek:30, softPer5:40, ctrlDays:7, rinseDays:14, swapDays:28, dryDays:3, dropDays:3 },
       ...defaultDoses(type, vol), dosesCustom:false,
       shockPer1000: 50,          // Schockbehandlung ml je 1.000 l (8 h einwirken)
       phMinusGper01: 10,         // g pH-Minus je 0,1 pH je 1.000 l (Etikett!)
@@ -322,7 +322,9 @@ function filterWear(pool, f, now=Date.now()){
 const FSTAT = {in:['eingebaut','ok'], dirty:['ausgebaut – chemisch reinigen','warn'], drying:['gereinigt – trocknet','ok'], spare:['im Vorrat (sauber & trocken)','ok']};
 function useDays(f, now=Date.now()){ return ((f.useMs||0) + (f.status==='in'&&f.inAt ? now-new Date(f.inAt).getTime() : 0))/DAY; }
 function deepDue(p,f){ return isBS(p) ? false : useDays(f) >= p.cfg.filterDeepDays; }
-const dryDone = f => f.lastClean && (Date.now()-new Date(f.lastClean).getTime()) >= DAY;
+const dryDays = () => { try { return P()?.cfg?.bs?.dryDays ?? 3; } catch(e){ return 3; } };
+const dryReady = f => new Date(new Date(f.lastClean||Date.now()).getTime()+dryDays()*DAY);
+const dryDone = f => f.lastClean && Date.now() >= dryReady(f).getTime();
 function getWho(){ try{ return localStorage.getItem('spa-who')||''; }catch(e){ return ''; } }
 function setWho(n){ try{ localStorage.setItem('spa-who', n); }catch(e){} }
 function logDose(p, what, amount){ p.doses.push({at:new Date().toISOString(), what, amount:amount||'', by:getWho()}); if(p.doses.length>400) p.doses.shift(); }
@@ -547,7 +549,7 @@ function homeTodo(p){
     if (f.status==='dirty') L.push({when:0, s:'warn', title:`Filter ${f.n} chemisch reinigen`, sub:'mit FilterClean, 12 Std. einweichen · <a href="#" data-helpk="filterchem">Anleitung</a>', label:'heute', btn:`<button class="btn sm sec" data-fclean="${f.n}">Gereinigt</button>`});
     else if (f.status==='drying') L.push(dryDone(f)
       ? {when:0, s:'ok', title:`Filter ${f.n} trocken?`, sub:'Dann in den Vorrat legen', label:'heute', btn:`<button class="btn sm sec" data-fstore="${f.n}">In Vorrat</button>`}
-      : {when:1, s:'ok', title:`Filter ${f.n} trocknet`, sub:'ab morgen in den Vorrat', label:'morgen', btn:''});
+      : {when:Math.max(1,Math.ceil((dryReady(f)-Date.now())/DAY)), s:'ok', title:`Filter ${f.n} trocknet`, sub:`gereinigt ${dstr(f.lastClean)} · ab ${wday(dryReady(f))} ${dshort(dryReady(f))} in den Vorrat`, label:`${wday(dryReady(f))} ${dshort(dryReady(f))}`, btn:`<button class="btn sm ghost" data-fstore="${f.n}">Schon trocken</button>`});
     const w=filterWear(p,f); if (w.s==='crit') L.push({when:0, s:'warn', title:`Filter ${f.n} ersetzen`, sub:w.why, label:'bald', btn:`<button class="btn sm sec" data-view="tasks">Ansehen</button>`});
   });
   return L.sort((a,b)=>a.when-b.when);
@@ -782,7 +784,7 @@ function filterNext(p,f){
     return `Nächstes Ausspülen: <b>${ds(new Date(lr+b.rinseDays*DAY))}</b> · Tausch: <b>${ds(add(f.inAt,b.swapDays))}</b>`;
   }
   if (f.status==='dirty') return 'Nächster Schritt: <b>chemisch reinigen</b> (12 Std. einweichen)';
-  if (f.status==='drying') return `Nächster Schritt: trocknen lassen, ab <b>${ds(add(f.lastClean||new Date().toISOString(),1))}</b> in den Vorrat`;
+  if (f.status==='drying') return `Nächster Schritt: trocknen lassen (${dryDays()} Tage), ab <b>${ds(dryReady(f))}</b> in den Vorrat`;
   return 'Bereit zum Einsetzen';
 }
 function lifeBar(f){
@@ -928,6 +930,7 @@ function vSettings(){
    <div class="row"><div><label>UltraShock/Woche (ml)</label>${num('bs_usWeek',c.bs.usWeek,'5')}</div><div><label>Basic/Woche (ml)</label>${num('bs_basicWeek',c.bs.basicWeek,'5')}</div></div>
    <div class="row"><div><label>SoftWater je 5 Min. Nachfüllen (ml)</label>${num('bs_softPer5',c.bs.softPer5,'5')}</div><div><label>Kontrollmessung (pH im Ziel) alle (Tage)</label>${num('bs_ctrlDays',c.bs.ctrlDays,'1')}</div></div>
    <div class="row"><div><label>Filter tauschen alle (Tage)</label>${num('bs_swapDays',c.bs.swapDays,'1')}</div><div><label>Eingebauten ausspülen alle (Tage)</label>${num('bs_rinseDays',c.bs.rinseDays,'1')}</div></div>
+   <label>Trockenzeit nach chemischer Reinigung (Tage)</label>${num('bs_dryDays',c.bs.dryDays??3,'1')}
    <h3>Dosierung (SpaBalancer/Norm)</h3>
    <div class="row"><div><label>UltraShock wöchentlich (ml)</label>${num('usWeek',c.usWeek,'5')}</div><div><label>Basic wöchentlich (ml)</label>${num('basicWeek',c.basicWeek,'5')}</div></div>
    <div class="hint">Voreinstellung aus der SpaBalancer-Tabelle${p.type==='swimspa'?' (Swim-Spa: Basic bitte selbst eintragen)':''}. Bei geändertem Volumen wird neu berechnet, solange du die Werte nicht selbst geändert hast.</div>
@@ -982,7 +985,7 @@ const HELP = [
     'Ca. 12 Stunden einweichen lassen (z. B. über Nacht).',
     'Filter herausnehmen und sehr gründlich mit klarem Wasser ausspülen, zwischen allen Lamellen – Reinigerreste machen sonst Schaum im Whirlpool.',
     'Lösung wegschütten (nicht in den Whirlpool), Rohr ausspülen. Dann den nächsten Filter genauso.',
-    'Filter vollständig trocknen lassen (mindestens 1 Tag), dann in der App „Trocken – in Vorrat“ tippen.'],
+    'Filter vollständig trocknen lassen (2–3 Tage), dann in der App „Trocken – in Vorrat“ tippen.'],
     also:'In der App: nach dem Ausspülen beim Filter „✓ Chemisch gereinigt“ tippen. Verbrauch: 100–200 ml je Filter – bei 3 Filtern reicht eine 500-ml-Flasche also für etwa 1–2 Durchgänge aller Filter.'},
   {k:'schaum', t:'Schaum auf dem Wasser', steps:[
     'Ruhe bewahren – Schaum ist meist harmlos und kommt fast immer von Duschgel, Shampoo, Haarspray, Hautcreme oder Waschmittelresten in Badesachen.',
@@ -1284,7 +1287,7 @@ const after = {
       c.volConfirmed = true;
       const fc=n('filterCount'); if (fc!=null && fc>=0 && fc<=6 && fc!==p.filters.length){ while(p.filters.length<fc) p.filters.push({n:p.filters.length+1,status:p.filters.length?'spare':'in',since:null,cleanings:0,lastClean:null,uses:0}); p.filters.length=fc; }
       c.plan = f.get('plan')||c.plan;
-      for (const k of ['phMin','phMax','minusG','dropDays','usWeek','basicWeek','softPer5','ctrlDays','rinseDays','swapDays']){ const v=n('bs_'+k); if(v!=null) c.bs[k]=v; }
+      for (const k of ['phMin','phMax','minusG','dropDays','usWeek','basicWeek','softPer5','ctrlDays','rinseDays','swapDays','dryDays']){ const v=n('bs_'+k); if(v!=null) c.bs[k]=v; }
       for (const k of ['filterDeepDays','filterMaxClean','shockPer1000','phMinusGper01','phPlusGper01','phMin','phMax','phCrit','phCritLow','usMin','usMax','taMin','taMax','taPlusGper10','hardMax','ureaMax','germDays','germReadB','germReadF']){ const v=n(k); if(v!=null) c[k]=v; }
       TASKS.forEach(t=>{const v=n('int_'+t.k); if(v) c.intervals[t.k]=v;});
       save(); render(); toast('Gespeichert');

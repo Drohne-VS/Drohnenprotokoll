@@ -54,3 +54,4 @@ eigener Render-Dienst `spa-pflege`, eigene Datenbank und Zugänge.
 - 26.12.: Messwerte „UR“/„OR“ (unter/über Messbereich) über Knöpfe eintragbar (Feld `flags` je Messung); pH UR → Empfehlung Natron/Alka-Plus, nicht baden.
 - 27.12.: Jede Empfehlung mit Menge hat „Eingefüllt …“ (Menge änderbar, wird ins Protokoll geschrieben); in der Anleitung statt Häkchen.
 - 28.12.2026: Filter-Lebenslauf (Kreislauf-Anzeige, nächster Schritt mit Datum, Verlauf je Filter)
+- 28.12.2026: Trockenzeit nach chemischer Reinigung 3 Tage (einstellbar), Knopf „Schon trocken“
