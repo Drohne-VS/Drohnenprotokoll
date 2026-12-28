@@ -763,6 +763,42 @@ function vMeasure(){
   <button class="btn full sec">Zugabe speichern</button></form></div>`;
 }
 
+function filterHist(p,n){
+  const re=new RegExp('^Filter '+n+'\\b'), sw=/^Filter getauscht: (\S+) → (\S+)/;
+  const out=[];
+  for (const d of p.doses||[]){
+    const m=d.what.match(sw);
+    if (m){ if(m[1]==String(n)) out.push({at:d.at,t:'Ausgebaut (gegen Filter '+m[2]+' getauscht)',by:d.by}); if(m[2]==String(n)) out.push({at:d.at,t:'Eingebaut (statt Filter '+m[1]+')',by:d.by}); continue; }
+    if (re.test(d.what)) out.push({at:d.at,t:d.what.replace(re,'').trim().replace(/^./,c=>c.toUpperCase()),by:d.by});
+  }
+  return out.sort((a,b)=>a.at<b.at?1:-1);
+}
+function filterNext(p,f){
+  const b=p.cfg.bs, bs=isBS(p), add=(iso,d)=>new Date(new Date(iso).getTime()+d*DAY);
+  const ds=dt=>dt.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
+  if (f.status==='in'){
+    if(!bs||!f.inAt) return 'Nächster Schritt: tauschen, wenn fällig';
+    const lr = Math.max(new Date(p.tasks.rinse||f.inAt).getTime(), new Date(f.inAt).getTime());
+    return `Nächstes Ausspülen: <b>${ds(new Date(lr+b.rinseDays*DAY))}</b> · Tausch: <b>${ds(add(f.inAt,b.swapDays))}</b>`;
+  }
+  if (f.status==='dirty') return 'Nächster Schritt: <b>chemisch reinigen</b> (12 Std. einweichen)';
+  if (f.status==='drying') return `Nächster Schritt: trocknen lassen, ab <b>${ds(add(f.lastClean||new Date().toISOString(),1))}</b> in den Vorrat`;
+  return 'Bereit zum Einsetzen';
+}
+function lifeBar(f){
+  const st=['in','dirty','drying','spare'], lab=['Eingebaut','Reinigen','Trocknen','Vorrat'], i=st.indexOf(f.status);
+  return `<div style="display:flex;gap:3px;margin:6px 0 2px">${lab.map((l,k)=>`<div style="flex:1;text-align:center;font-size:11px;padding:3px 0;border-radius:6px;${k===i?'background:var(--brand);color:#fff;font-weight:700':'background:var(--brand2);color:var(--mute)'}">${l}</div>`).join('')}</div>`;
+}
+function openFilterHist(n){
+  const p=P(), f=p.filters.find(x=>x.n===+n), h=filterHist(p,n);
+  const dt=iso=>new Date(iso).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+  document.getElementById('modal').innerHTML=`<div class="modal" data-close="1"><div class="card" style="max-height:85vh;overflow:auto"><h2>Filter ${f.n} – Lebenslauf</h2>
+   ${lifeBar(f)}<p class="small">${filterNext(p,f)}</p>
+   <p class="small">${f.since?`Erster Einbau ${dstr(f.since)} · `:''}${f.cleanings}× chemisch gereinigt · ${f.rinses||0}× ausgespült</p>
+   ${h.length?`<table style="width:100%;font-size:14px;border-collapse:collapse">${h.map(x=>`<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px 6px 0;white-space:nowrap;vertical-align:top">${dt(x.at)}</td><td style="padding:6px 0">${esc(x.t)}${x.by?` <span class="small">· ${esc(x.by)}</span>`:''}</td></tr>`).join('')}</table>`:'<p class="small">Noch keine Einträge.</p>'}
+   <div class="hint">Einträge entstehen automatisch, wenn du beim Filter „Ausgespült“, „Tauschen“, „Chemisch gereinigt“ oder „In Vorrat“ tippst.</div>
+   <button class="btn full ghost" data-close="1">Schließen</button></div></div>`;
+}
 function filterCard(p){
   if (!p.filters?.length) return '';
   const c=p.cfg, bs=isBS(p), b=c.bs;
@@ -781,11 +817,13 @@ function filterCard(p){
    <div class="grow"><b>${st[0]}</b> ${!bs&&deepDue(p,f)?'<span class="tag warn">Grundreinigung fällig</span>':''} ${w.s!=='ok'?`<span class="tag ${w.s}">${w.s==='crit'?'ersetzen':'bald ersetzen'}</span>`:''}
     <div class="small">${f.status==='in'&&inDays!=null?`seit ${inDays} Tag${inDays===1?'':'en'} eingebaut${bs?` · Tausch nach ${b.swapDays} Tagen`:''}`:''}${f.status==='spare'&&f.lastClean?`im Vorrat seit ${dstr(f.lastClean)}`:''}${f.status==='drying'&&f.lastClean?`gereinigt am ${dstr(f.lastClean)}`:''}</div>
     ${!bs?`<div class="small">Einsatz seit Grundreinigung: <b>${fmt(useDays(f),0)} von ${c.filterDeepDays} Tagen</b></div>`:''}
+    ${bs?lifeBar(f):''}<div class="small">${filterNext(p,f)}</div>
     <div class="small">${f.cleanings}× chemisch gereinigt · ${f.rinses||0}× ausgespült${f.since?` · erster Einbau ${dstr(f.since)}`:''}</div>
     <div class="seg" style="margin-top:6px">
      ${f.status==='in'?`${bs?`<button data-done="rinse">✓ Ausgespült</button>`:''}<button data-done="filter">Tauschen</button>`:''}
      ${f.status==='dirty'?`<button data-helpk="filterchem">Anleitung</button><button data-fclean="${f.n}">✓ Chemisch gereinigt</button>`:''}
      ${f.status==='drying'?`<button data-fstore="${f.n}">✓ Trocken – in Vorrat</button>`:''}
+     <button data-fhist="${f.n}">Lebenslauf</button>
      ${isAdmin()?`<button data-fedit="${f.n}">✎ Korrigieren</button><button data-fnew="${f.n}">Durch neuen ersetzt</button>`:''}</div>
    </div></div>`}).join('')}
    <div class="hint">Austausch gegen einen neuen Filter nach ${c.filterLifeMonths} Monaten oder ${c.filterMaxClean} chemischen Reinigungen (Richtwerte, unter „Mehr“ änderbar).</div></div>`;
@@ -1290,10 +1328,11 @@ const after = {
 };
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave],[data-doseok],[data-dedit],[data-deditok],[data-single],[data-singlesave],[data-fstore],[data-urset],[data-recdose],[data-helpk]'); if(!t) return;
+  const t=e.target.closest('[data-view],[data-pool],[data-done],[data-bath],[data-del],[data-wtick],[data-bathok],[data-ddel],[data-wgo],[data-wstep],[data-close],[data-swapin],[data-fclean],[data-fcleanin],[data-fnew],[data-fedit],[data-fsave],[data-clear],[data-help],[data-frinse],[data-frinsein],[data-phquick],[data-phsave],[data-phdose],[data-refill],[data-refillok],[data-tdate],[data-tdsave],[data-doseok],[data-dedit],[data-deditok],[data-single],[data-singlesave],[data-fstore],[data-urset],[data-recdose],[data-helpk],[data-fhist]'); if(!t) return;
   const p0=P(), F=n=>p0.filters.find(f=>f.n===+n), now=new Date().toISOString();
   if (t.dataset.close!==undefined){ if(e.target===t || t.tagName==='BUTTON') closeModal(); return; }
   if (t.dataset.wgo){ wiz.step=Math.max(0,Math.min(6,wiz.step+ +t.dataset.wgo)); if(wiz.step===5&&!wiz.ev) wiz.step=4; render(); window.scrollTo(0,0); return; }
+  if (t.dataset.fhist){ openFilterHist(t.dataset.fhist); return; }
   if (t.dataset.helpk){ e.preventDefault(); openHelp(t.dataset.helpk); return; }
   if (t.dataset.recdose){ const d=JSON.parse(t.dataset.recdose); openDose({title:`${d.product} einfüllen`, product:d.product, amount:d.amount, unit:d.unit, what:d.product, note:'Vorgabe der App. Hast du weniger oder mehr, einfach die echte Menge eintragen.'}); return; }
   if (t.dataset.urset){ const [sel,val]=t.dataset.urset.split('|'), el=document.querySelector(sel); if(el){ el.value=val; el.dispatchEvent(new Event('input',{bubbles:true})); } return; }
