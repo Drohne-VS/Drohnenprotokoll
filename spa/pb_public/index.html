@@ -163,7 +163,7 @@ function defaultPool(type){
       vol, volConfirmed: type==='whirlpool',
       filterLifeMonths:12, filterMaxClean:25, filterDeepDays:90,
       plan: type==='whirlpool' ? 'bundschuh' : 'spabalancer',
-      bs: { phMin:6.5, phMax:6.8, phCritLow:6.2, phCrit:7.6, minusG:30, usWeek:30, basicWeek:30, softPer5:40, ctrlDays:7, rinseDays:14, swapDays:28, dryDays:3, dropDays:3 },
+      bs: { phMin:7.0, phMax:7.4, phCritLow:6.8, phCrit:7.8, minusG:20, usWeek:30, basicWeek:30, softPer5:40, ctrlDays:7, rinseDays:14, swapDays:28, dryDays:3, dropDays:3 },
       ...defaultDoses(type, vol), dosesCustom:false,
       shockPer1000: 50,          // Schockbehandlung ml je 1.000 l (8 h einwirken)
       phMinusGper01: 10,         // g pH-Minus je 0,1 pH je 1.000 l (Etikett!)
@@ -352,6 +352,7 @@ function migrate(s){
     if (!q.filters) q.filters=d.filters;
     if (!q.germs) q.germs=[];
     if (k==='whirlpool' && !q.gv1){ q.gv1=1; if(!q.germRun && !(q.germs||[]).some(g=>g.at>='2026-12-24')) q.germRun={start:'2026-12-24T10:45:00.000Z', product:'Stricker Dip Slides Kombi', by:''}; }
+    if (k==='whirlpool' && q.cfg?.bs && !q.cfg.ph74){ q.cfg.ph74=1; Object.assign(q.cfg.bs,{phMin:7.0, phMax:7.4, phCritLow:6.8, phCrit:7.8, minusG:20}); }
     if (!q.trackStart) q.trackStart=new Date().toISOString();
     if (k==='whirlpool' && q.filters?.length===3 && !q.fv3){ q.fv3=1; const [f1,f2,f3]=q.filters, nowI=new Date().toISOString();
       f1.status='spare'; if(!f1.lastClean){ f1.lastClean=nowI; f1.cleanings=Math.max(1,f1.cleanings||0); } f1.inAt=null;

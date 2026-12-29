@@ -55,3 +55,4 @@ eigener Render-Dienst `spa-pflege`, eigene Datenbank und Zugänge.
 - 27.12.: Jede Empfehlung mit Menge hat „Eingefüllt …“ (Menge änderbar, wird ins Protokoll geschrieben); in der Anleitung statt Häkchen.
 - 28.12.2026: Filter-Lebenslauf (Kreislauf-Anzeige, nächster Schritt mit Datum, Verlauf je Filter)
 - 28.12.2026: Trockenzeit nach chemischer Reinigung 3 Tage (einstellbar), Knopf „Schon trocken“
+- 29.12.2026: pH-Ziel Cameo 7,0–7,4 (kritisch <6,8 / ≥7,8), pH-Minus je Gabe 20 g (Server-Migration + Client)
